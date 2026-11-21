@@ -772,4 +772,49 @@ class ApiTest extends TestCase
         // Inak by si odosielateľ vlastný darček „otvoril" a druhý by to už nevidel
         $this->patchJson('/api/v1/gifts/'.$gift->json('id').'/open')->assertNotFound();
     }
+
+    public function test_magazine_keeps_its_pages_and_can_be_rewritten(): void
+    {
+        $this->actingAs($this->actingUser());
+
+        $pages = [
+            ['id' => 'a', 'kind' => 'cover', 'photo' => 7, 'title' => 'Náš rok', 'sub' => '2026', 'issue' => 'zima 2026'],
+            ['id' => 'b', 'kind' => 'spread', 'title' => 'More', 'photos' => [1, 2, 3], 'text' => 'Tri dni pri vode.', 'variant' => 4],
+            ['id' => 'c', 'kind' => 'quote', 'photo' => 5, 'lines' => [['text' => 'Toto bol najlepší deň.', 'who' => 'S']]],
+            ['id' => 'd', 'kind' => 'collage', 'collage' => 9],
+        ];
+
+        $res = $this->postJson('/api/v1/magazines', [
+            'title' => 'Náš rok', 'source_slug' => 'more-2026', 'pages' => $pages,
+            // Čo server nepozná, do uloženého časopisu neprejde
+            'hack' => 'x',
+        ])->assertCreated()->assertJsonPath('pages.1.photos', [1, 2, 3])->assertJsonMissingPath('hack');
+
+        $id = $res->json('id');
+        $this->getJson('/api/v1/magazines')->assertOk()->assertJsonCount(1)->assertJsonPath('0.source_slug', 'more-2026');
+
+        // Úprava prepíše strany celé a pôvod nechá na pokoji
+        $this->patchJson("/api/v1/magazines/{$id}", [
+            'title' => 'Náš rok 2026', 'source_slug' => 'ine', 'pages' => [$pages[0]],
+        ])->assertOk()->assertJsonCount(1, 'pages')->assertJsonPath('title', 'Náš rok 2026')
+            ->assertJsonPath('source_slug', 'more-2026');
+
+        $this->deleteJson("/api/v1/magazines/{$id}")->assertNoContent();
+        $this->getJson('/api/v1/magazines')->assertOk()->assertJsonCount(0);
+    }
+
+    public function test_magazine_rejects_unknown_page_kinds_and_empty_issues(): void
+    {
+        $this->actingAs($this->actingUser());
+
+        $this->postJson('/api/v1/magazines', ['title' => 'Prázdny', 'pages' => []])
+            ->assertUnprocessable()->assertJsonValidationErrors(['pages']);
+
+        $this->postJson('/api/v1/magazines', ['title' => 'Zlý', 'pages' => [['id' => 'a', 'kind' => 'video']]])
+            ->assertUnprocessable()->assertJsonValidationErrors(['pages.0.kind']);
+
+        $this->postJson('/api/v1/magazines', [
+            'title' => 'Veľa', 'pages' => [['id' => 'a', 'kind' => 'spread', 'photos' => range(1, 9)]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['pages.0.photos']);
+    }
 }

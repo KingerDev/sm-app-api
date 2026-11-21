@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\CapsuleController;
 use App\Http\Controllers\Api\CountryController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\GiftController;
+use App\Http\Controllers\Api\MagazineController;
 use App\Http\Controllers\Api\MomentController;
 use App\Http\Controllers\Api\NoteController;
 use App\Http\Controllers\Api\PhotoCommentController;
@@ -90,6 +91,11 @@ Route::prefix('v1')->group(function () {
         // POST kvôli multipart uploadu obrázka (PHP nespracuje súbory v PATCH)
         Route::match(['patch', 'post'], '/collages/{id}', [CollageController::class, 'update'])->whereNumber('id');
         Route::delete('/collages/{id}', [CollageController::class, 'destroy']);
+
+        Route::get('/magazines', [MagazineController::class, 'index']);
+        Route::post('/magazines', [MagazineController::class, 'store']);
+        Route::patch('/magazines/{id}', [MagazineController::class, 'update'])->whereNumber('id');
+        Route::delete('/magazines/{id}', [MagazineController::class, 'destroy'])->whereNumber('id');
 
         Route::get('/gifts', [GiftController::class, 'index']);
         Route::post('/gifts', [GiftController::class, 'store']);
