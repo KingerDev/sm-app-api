@@ -39,6 +39,44 @@ class ApiTest extends TestCase
         ]);
     }
 
+    public function test_login_by_username_ignores_case_and_still_accepts_email(): void
+    {
+        User::factory()->create(['username' => 'sandrika', 'email' => 's@sm.app', 'password' => 'tajneheslo']);
+
+        $this->postJson('/api/v1/auth/token', ['username' => ' Sandrika ', 'password' => 'tajneheslo'])
+            ->assertOk()->assertJsonPath('user.username', 'sandrika')->assertJsonStructure(['token']);
+
+        // Staršia inštalácia appky posiela pole `email` — nesmie prestať fungovať.
+        $this->postJson('/api/v1/auth/token', ['email' => 's@sm.app', 'password' => 'tajneheslo'])->assertOk();
+        // A kto si pamätá e-mail, napíše ho pokojne aj do poľa pre meno.
+        $this->postJson('/api/v1/auth/token', ['username' => 's@sm.app', 'password' => 'tajneheslo'])->assertOk();
+
+        $this->postJson('/api/v1/auth/token', ['username' => 'sandrika', 'password' => 'zle'])
+            ->assertStatus(422)->assertJsonValidationErrors(['username', 'email']);
+    }
+
+    public function test_account_change_needs_current_password(): void
+    {
+        $user = User::factory()->create(['username' => 'm', 'password' => 'tajneheslo']);
+        User::factory()->create(['username' => 'sandrika']);
+        $this->actingAs($user);
+
+        $this->patchJson('/api/v1/auth/account', ['username' => 'martin', 'current_password' => 'zle'])
+            ->assertStatus(422)->assertJsonValidationErrors('current_password');
+        $this->patchJson('/api/v1/auth/account', ['username' => 'Sandrika', 'current_password' => 'tajneheslo'])
+            ->assertStatus(422)->assertJsonValidationErrors('username');
+        $this->patchJson('/api/v1/auth/account', ['username' => 'má medzeru', 'current_password' => 'tajneheslo'])
+            ->assertStatus(422)->assertJsonValidationErrors('username');
+        $this->assertSame('m', $user->fresh()->username);
+
+        $this->patchJson('/api/v1/auth/account', [
+            'username' => 'Martin', 'password' => 'noveheslo1', 'current_password' => 'tajneheslo',
+        ])->assertOk()->assertJsonPath('username', 'martin');
+
+        $this->postJson('/api/v1/auth/token', ['username' => 'martin', 'password' => 'noveheslo1'])->assertOk();
+        $this->postJson('/api/v1/auth/token', ['username' => 'martin', 'password' => 'tajneheslo'])->assertStatus(422);
+    }
+
     public function test_note_can_hold_a_video_with_poster(): void
     {
         Storage::fake('public');
@@ -519,6 +557,81 @@ class ApiTest extends TestCase
     {
         $this->actingAs($this->actingUser());
         $this->getJson('/api/v1/wrapped/1999-01/collage')->assertNotFound();
+    }
+
+    public function test_collage_accepts_as_many_photos_as_the_app_lets_you_pick(): void
+    {
+        \Storage::fake('public');
+        $this->actingAs($this->actingUser());
+
+        $payload = fn (int $count) => [
+            'image' => \Illuminate\Http\UploadedFile::fake()->image('kolaz.jpg', 1080, 1080),
+            'title' => 'Srdce z fotiek',
+            'layout' => 'heart',
+            'format' => 'square',
+            'photos_count' => $count,
+            'source_type' => 'photos',
+        ];
+
+        // Srdce má 27 políčok, výber dovolí 30 — pôvodný strop 9 takú koláž odmietol.
+        $this->postJson('/api/v1/collages', $payload(30))->assertCreated();
+        $this->postJson('/api/v1/collages', $payload(31))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('photos_count');
+    }
+
+    public function test_year_collage_follows_the_given_period_not_the_calendar_year(): void
+    {
+        \Storage::fake('public');
+        $this->actingAs($this->actingUser());
+
+        // Rok vzťahu 21. 1. 2025 – 20. 1. 2026: jeden moment vnútri, jeden až po ňom.
+        foreach (['2025-06-10' => 'vnutri', '2026-08-01' => 'po'] as $date => $slug) {
+            $moment = \App\Models\Moment::create([
+                'slug' => $slug, 'title' => $slug, 'place' => 'Praha', 'place_short' => 'Praha',
+                'date_start' => $date, 'date_display' => $date, 'date_short' => $date, 'seed' => 'default',
+            ]);
+
+            $img = imagecreatetruecolor(600, 400);
+            ob_start();
+            imagejpeg($img);
+            \Storage::disk('public')->put("photos/moments/{$slug}.jpg", ob_get_clean());
+            $moment->photos()->create(['path' => "photos/moments/{$slug}.jpg", 'kind' => 'image', 'sort_order' => 1]);
+        }
+
+        // Bez obdobia platí kalendárny rok 2026 — trafí len moment „po".
+        $this->getJson('/api/v1/wrapped/year/2026/collage')->assertOk()->assertJsonPath('photos', 1);
+
+        // S obdobím sa berie rok vzťahu — moment z augusta 2026 doň nepatrí.
+        $this->getJson('/api/v1/wrapped/year/2026/collage?from=2025-01-21&to=2026-01-20')
+            ->assertOk()
+            ->assertJsonPath('photos', 1);
+        $this->getJson('/api/v1/wrapped/year/2026/collage?from=2024-01-21&to=2025-01-20')
+            ->assertOk()
+            ->assertJsonPath('photos', 0);
+
+        $this->getJson('/api/v1/wrapped/year/2026/collage?from=2026-01-20')->assertUnprocessable();
+    }
+
+    public function test_capsule_unlocks_at_local_midnight_not_utc(): void
+    {
+        $this->actingAs($this->actingUser());
+
+        Capsule::create([
+            'slug' => 'polnoc', 'title' => 'Polnočná', 'by' => 'M',
+            'created_date' => '2026-01-01', 'unlock_date' => '2026-06-02',
+            'has_letter' => true, 'letter' => 'Už je druhého.', 'seed' => 'home',
+        ]);
+
+        // 23:30 u nás, ešte prvého — zamknutá.
+        $this->travelTo(\Carbon\Carbon::parse('2026-06-01 21:30:00', 'UTC'));
+        $this->getJson('/api/v1/capsules/polnoc')->assertJsonPath('is_unlocked', false);
+
+        // 00:30 u nás, v UTC stále prvého — už má byť odomknutá.
+        $this->travelTo(\Carbon\Carbon::parse('2026-06-01 22:30:00', 'UTC'));
+        $this->getJson('/api/v1/capsules/polnoc')
+            ->assertJsonPath('is_unlocked', true)
+            ->assertJsonPath('letter', 'Už je druhého.');
     }
 
     public function test_collage_image_from_the_app_is_stored_listed_and_deleted(): void

@@ -157,7 +157,7 @@ export default function Calendar({ onBack, navigate }) {
                 </div>
                 <div className="col gap-8">
                     {upcoming.map((e, i) => {
-                        const days = Math.ceil((e.d - TODAY) / 86400000);
+                        const days = Math.round((e.d - TODAY) / 86400000);
                         const clickable = e.kind === 'capsule';
                         return (
                             <button key={i}

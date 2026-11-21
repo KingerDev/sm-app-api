@@ -22,7 +22,9 @@ export const today = () => {
     return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 };
 
-export const daysBetween = (a, b) => Math.floor((parseDate(b) - parseDate(a)) / 86400000);
+// round, nie floor: lokálne polnoce delí cez zmenu času 23 alebo 25 hodín,
+// takže podiel nie je celé číslo a floor by odpočet skrátil o deň.
+export const daysBetween = (a, b) => Math.round((parseDate(b) - parseDate(a)) / 86400000);
 
 export const daysUntil = (date) => daysBetween(today(), date);
 

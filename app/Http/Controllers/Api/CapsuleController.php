@@ -79,7 +79,8 @@ class CapsuleController extends Controller
     private function present(Capsule $capsule): array
     {
         $data = $capsule->toArray();
-        $data['is_unlocked'] = $capsule->unlock_date->isPast() || $capsule->unlock_date->isToday();
+        // Deň odomknutia začína o polnoci u nás, nie v UTC.
+        $data['is_unlocked'] = $capsule->unlock_date->toDateString() <= now(config('app.local_timezone'))->toDateString();
 
         if (! $data['is_unlocked']) {
             $data['letter'] = null;

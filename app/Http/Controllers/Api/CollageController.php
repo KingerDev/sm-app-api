@@ -81,7 +81,9 @@ class CollageController extends Controller
             // správny pomer strán bez rozbaľovania celého nastavenia
             'layout' => 'required|string|max:20',
             'format' => 'required|string|max:12',
-            'photos_count' => 'required|integer|min:1|max:9',
+            // Appka dovolí vybrať až 30 fotiek (srdce, kalendár) — nižší strop tu
+            // znamenal, že sa väčšia koláž nedala uložiť ani darovať.
+            'photos_count' => 'required|integer|min:1|max:30',
             // Cez multipart chodí nastavenie ako reťazec, nie ako pole
             'config' => 'nullable|json',
             'source_type' => 'required|in:moment,month,photos',

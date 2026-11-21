@@ -3,7 +3,7 @@ import { useStore } from '../store';
 
 export default function Login() {
     const { login } = useStore();
-    const [email, setEmail] = useState('');
+    const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState(null);
     const [busy, setBusy] = useState(false);
@@ -13,9 +13,9 @@ export default function Login() {
         setBusy(true);
         setError(null);
         try {
-            await login(email, password);
+            await login(username.trim(), password);
         } catch (err) {
-            setError(err.errors?.email?.[0] || err.message || 'Prihlásenie zlyhalo.');
+            setError(err.errors?.username?.[0] || err.errors?.email?.[0] || err.message || 'Prihlásenie zlyhalo.');
             setBusy(false);
         }
     };
@@ -27,10 +27,10 @@ export default function Login() {
 
             <form onSubmit={submit} className="col gap-12" style={{ width: '100%', maxWidth: 300 }}>
                 <div>
-                    <label className="field-label" htmlFor="email">e-mail</label>
-                    <input id="email" type="email" className="field" value={email}
+                    <label className="field-label" htmlFor="username">meno</label>
+                    <input id="username" type="text" className="field" value={username}
                         autoComplete="username" required
-                        onChange={(e) => setEmail(e.target.value)} placeholder="s@sm.app" />
+                        onChange={(e) => setUsername(e.target.value)} placeholder="tvoje meno" />
                 </div>
                 <div>
                     <label className="field-label" htmlFor="password">heslo</label>

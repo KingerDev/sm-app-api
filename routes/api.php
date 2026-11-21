@@ -26,6 +26,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::post('/auth/token-logout', [AuthController::class, 'tokenLogout']);
         Route::get('/auth/user', [AuthController::class, 'user']);
+        Route::patch('/auth/account', [AuthController::class, 'updateAccount']);
 
         Route::get('/stats', [StatsController::class, 'index']);
 

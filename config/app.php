@@ -67,6 +67,10 @@ return [
 
     'timezone' => 'UTC',
 
+    // Kde appku používame. Dátumy bez času (odomknutie kapsuly) sa lámu o polnoci
+    // tu, nie v UTC — inak by kapsula ostala hodinu-dve po polnoci zamknutá.
+    'local_timezone' => env('APP_LOCAL_TIMEZONE', 'Europe/Bratislava'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

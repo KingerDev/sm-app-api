@@ -47,8 +47,8 @@ export function StoreProvider({ children }) {
         })();
     }, [refresh]);
 
-    const login = useCallback(async (email, password) => {
-        const me = await api.post('/auth/login', { email, password });
+    const login = useCallback(async (username, password) => {
+        const me = await api.post('/auth/login', { username, password });
         setUser(me);
         await refresh();
     }, [refresh]);

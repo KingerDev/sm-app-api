@@ -9,6 +9,7 @@ use App\Support\CollageBuilder;
 use App\Support\WrappedBuilder;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -50,12 +51,24 @@ class WrappedController extends Controller
     }
 
     /** Koláž za celý rok — pre ročný Wrapped. */
-    public function yearCollage(int $year): JsonResponse
+    public function yearCollage(Request $request, int $year): JsonResponse
     {
-        $start = Carbon::create($year, 1, 1)->startOfDay();
+        // Rok vzťahu nezačína 1. januára. Appka preto pošle presné obdobie
+        // (from/to); bez neho ostáva kalendárny rok, ako to používa web.
+        $range = $request->validate([
+            'from' => 'nullable|date_format:Y-m-d|required_with:to',
+            'to' => 'nullable|date_format:Y-m-d|required_with:from|after_or_equal:from',
+        ]);
+
+        $start = isset($range['from'])
+            ? Carbon::createFromFormat('Y-m-d', $range['from'])->startOfDay()
+            : Carbon::create($year, 1, 1)->startOfDay();
+        $end = isset($range['to'])
+            ? Carbon::createFromFormat('Y-m-d', $range['to'])->endOfDay()
+            : $start->copy()->endOfYear();
 
         return $this->render(
-            self::bestPhotos($start, $start->copy()->endOfYear()),
+            self::bestPhotos($start, $end),
             "náš rok {$year}",
             'S+M Wrapped',
         );

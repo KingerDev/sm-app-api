@@ -23,8 +23,9 @@ class PhotoController extends Controller
             'full'     => 'nullable|boolean',
         ]);
 
-        // Web posiela originály — na zariadení cez ne nič nešlo, tak ich
-        // neprekódovávame. Natívna appka fotku zmenší už pred odoslaním.
+        // Web posiela `full` — originál sa uloží bez prekódovania. Natívna appka
+        // ho neposiela: fotku prevedie do JPEG (najviac 4096 px) a server z nej
+        // spraví WebP.
         $full = $request->boolean('full');
 
         $parent = $data['type'] === 'moment'
