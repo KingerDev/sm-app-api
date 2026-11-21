@@ -3,6 +3,7 @@ import { cloneElement, useState } from 'react';
 import { api } from '../api';
 import { useStore } from '../store';
 import { Icons } from '../components/shell';
+import { typedEmoji } from '../lib/emoji';
 
 const NEW_ICONS = ['✈', '◉', '★', '♡', '✿', '☕', '⛰', '♪', '⚑', '✦', '☀', '⚓'];
 
@@ -21,6 +22,7 @@ const inputBase = {
 export default function BucketAdd({ onBack }) {
     const { refresh } = useStore();
     const [icon, setIcon] = useState('✈');
+    const custom = NEW_ICONS.includes(icon) ? '' : icon;
     const [name, setName] = useState('');
     const [items, setItems] = useState(['', '']);
     const [busy, setBusy] = useState(false);
@@ -87,7 +89,7 @@ export default function BucketAdd({ onBack }) {
                 <div className="eyebrow" style={{ marginBottom: 10 }}>ikonka</div>
                 <div style={{
                     display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8,
-                    marginBottom: 22,
+                    marginBottom: 10,
                 }}>
                     {NEW_ICONS.map(ic => (
                         <button key={ic}
@@ -102,6 +104,18 @@ export default function BucketAdd({ onBack }) {
                             }}>{ic}</button>
                     ))}
                 </div>
+
+                {/* Vlastné emoji — keď v ponuke nie je to pravé. Pole ukazuje len
+                    vlastnú ikonu; pri výbere z ponuky ostáva prázdne. */}
+                <input
+                    value={custom}
+                    onChange={(e) => setIcon(typedEmoji(custom, e.target.value) || NEW_ICONS[0])}
+                    placeholder="alebo vlastné emoji 🙂"
+                    style={{
+                        ...inputBase, marginBottom: 22, textAlign: 'center',
+                        borderColor: custom ? 'var(--green)' : undefined,
+                    }}
+                />
 
                 {/* Názov */}
                 <div className="eyebrow" style={{ marginBottom: 10 }}>názov</div>
