@@ -30,6 +30,9 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            // Výslovne, nie cez predvolenú hodnotu stĺpca: tú by čerstvo vytvorený
+            // model nepoznal a podľa priestoru sa filtrujú všetky dáta.
+            'space_id' => 1,
         ];
     }
 

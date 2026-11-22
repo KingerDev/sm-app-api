@@ -39,7 +39,7 @@ class EventController extends Controller
         $from = $today->copy()->subYear();
         $to   = $today->copy()->addYears(2);
 
-        $togetherSince = DB::table('settings')->where('key', 'together_since')->value('value');
+        $togetherSince = \App\Support\Settings::get('together_since');
 
         if ($togetherSince) {
             $start = Carbon::parse($togetherSince);

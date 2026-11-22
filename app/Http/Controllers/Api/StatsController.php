@@ -14,8 +14,8 @@ class StatsController extends Controller
 {
     public function index(): JsonResponse
     {
-        $togetherSince = DB::table('settings')->where('key', 'together_since')->value('value');
-        $totalPhotos   = (int) DB::table('settings')->where('key', 'total_photos')->value('value');
+        $togetherSince = \App\Support\Settings::get('together_since');
+        $totalPhotos   = (int) \App\Support\Settings::get('total_photos');
 
         $daysTogether = $togetherSince
             ? abs((int) now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($togetherSince)->startOfDay()))

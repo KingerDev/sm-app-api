@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use App\Support\Settings;
 
 class SettingsController extends Controller
 {
@@ -14,7 +14,7 @@ class SettingsController extends Controller
     public function index(): JsonResponse
     {
         return response()->json(
-            DB::table('settings')->pluck('value', 'key')
+            Settings::all()
         );
     }
 
@@ -25,13 +25,10 @@ class SettingsController extends Controller
             'value' => 'nullable|string|max:255',
         ]);
 
-        DB::table('settings')->updateOrInsert(
-            ['key' => $data['key']],
-            ['value' => $data['value'], 'updated_at' => now()]
-        );
+        Settings::set($data['key'], $data['value']);
 
         return response()->json(
-            DB::table('settings')->pluck('value', 'key')
+            Settings::all()
         );
     }
 }

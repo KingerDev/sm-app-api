@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToSpace;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Capsule extends Model
 {
+    use BelongsToSpace;
+
     protected $fillable = [
         'slug', 'title', 'by', 'created_date', 'unlock_date',
         'has_letter', 'letter', 'photos_count', 'audio_duration', 'audio_path', 'seed', 'note', 'preview', 'sort_order',

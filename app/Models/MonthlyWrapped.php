@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToSpace;
 use Illuminate\Database\Eloquent\Model;
 
 class MonthlyWrapped extends Model
 {
+    use BelongsToSpace;
+
     protected $fillable = [
         'wrapped_id', 'label', 'month', 'short', 'season', 'days_range',
         'headline', 'photos_count', 'top_day', 'top_day_count',

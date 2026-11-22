@@ -37,19 +37,23 @@ class GiftController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'collage_id' => 'required|integer|exists:collages,id',
+            // Či koláž existuje, overí až findOrFail nižšie — pravidlo `exists`
+            // sa pýta databázy priamo a našlo by aj koláž cudzieho páru.
+            'collage_id' => 'required|integer',
             'note' => 'nullable|string|max:200',
         ]);
 
         $me = $request->user();
-        $other = User::where('id', '!=', $me->id)->orderBy('id')->first();
+        $other = User::where('id', '!=', $me->id)->where('space_id', $me->space_id)->orderBy('id')->first();
 
         if (! $other) {
             return response()->json(['message' => 'Nie je komu darček poslať.'], 422);
         }
 
+        $collage = Collage::findOrFail($data['collage_id']);
+
         $gift = CollageGift::create([
-            'collage_id' => $data['collage_id'],
+            'collage_id' => $collage->id,
             'from_user_id' => $me->id,
             'to_user_id' => $other->id,
             'note' => $data['note'] ?? null,

@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToSpace;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Moment extends Model
 {
+    use BelongsToSpace;
+
     protected $fillable = [
         'slug', 'title', 'place', 'place_short', 'places',
         'date_start', 'date_end', 'date_display', 'date_short',

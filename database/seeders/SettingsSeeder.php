@@ -17,7 +17,7 @@ class SettingsSeeder extends Seeder
         ];
 
         foreach ($settings as $setting) {
-            DB::table('settings')->updateOrInsert(['key' => $setting['key']], $setting);
+            \App\Support\Settings::set($setting['key'], $setting['value']);
         }
     }
 }

@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToSpace;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BucketCategory extends Model
 {
+    use BelongsToSpace;
+
     protected $fillable = ['slug', 'icon', 'name', 'sort_order'];
 
     public function items(): HasMany

@@ -46,7 +46,7 @@ class WrappedBuilder
         // sa opierame o updated_at — čo je moment posledného odškrtnutia.
         $bucketDone = BucketItem::where('is_done', true)->get(['text', 'updated_at']);
 
-        $togetherSince = DB::table('settings')->where('key', 'together_since')->value('value');
+        $togetherSince = \App\Support\Settings::get('together_since');
         $since = $togetherSince ? Carbon::parse($togetherSince)->startOfDay() : null;
 
         // preserveKeys: v skupinách potrebujeme ostať pri dátumoch dní, nie indexoch

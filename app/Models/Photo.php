@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToSpace;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -9,6 +10,8 @@ use Illuminate\Support\Facades\Storage;
 
 class Photo extends Model
 {
+    use BelongsToSpace;
+
     protected $fillable = [
         'photoable_type', 'photoable_id', 'kind', 'path', 'thumb_path', 'cover_path', 'cover_thumb_path', 'cover_focus',
         'duration', 'poster_path', 'poster_thumb_path',

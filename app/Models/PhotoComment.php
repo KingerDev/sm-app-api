@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToSpace;
 use App\Support\SkDate;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class PhotoComment extends Model
 {
+    use BelongsToSpace;
+
     protected $fillable = ['photo_id', 'who', 'text'];
 
     protected $appends = ['when'];

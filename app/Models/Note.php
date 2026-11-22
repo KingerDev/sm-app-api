@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToSpace;
 use App\Support\SkDate;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -10,6 +11,8 @@ use Illuminate\Support\Facades\Storage;
 /** Momentka („chvíľka") — mikro-poznámka z bežného dňa, voliteľne s fotkou. */
 class Note extends Model
 {
+    use BelongsToSpace;
+
     use SoftDeletes;
 
     protected $fillable = [

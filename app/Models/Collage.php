@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToSpace;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
 class Collage extends Model
 {
+    use BelongsToSpace;
+
     protected $fillable = [
         'template', 'format', 'title', 'subtitle', 'config', 'path', 'photos_count',
         'source_type', 'source_id',
