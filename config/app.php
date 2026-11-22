@@ -15,6 +15,10 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Kontakt uvedený v pravidlách ochrany súkromia (/privacy). Je v .env,
+    // nie v kóde — adresa je verejne viditeľná a má sa dať zmeniť bez nasadenia.
+    'privacy_contact' => env('PRIVACY_CONTACT'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment
