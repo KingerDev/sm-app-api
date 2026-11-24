@@ -446,6 +446,35 @@ class ApiTest extends TestCase
         $this->assertContains('plan', $kinds);
     }
 
+    public function test_event_can_be_edited_and_deleted(): void
+    {
+        $this->actingAs($this->actingUser());
+
+        $id = $this->postJson('/api/v1/events', [
+            'title' => 'Výlet do Ríma', 'date' => '2027-03-10', 'date_end' => '2027-03-14',
+            'kind' => 'trip', 'icon' => '✈', 'note' => 'letenky kúpené',
+        ])->assertCreated()->json('id');
+
+        // Úprava prepíše všetko: bez date_end a poznámky ostane jednodňová bez poznámky
+        $this->patchJson("/api/v1/events/{$id}", [
+            'title' => 'Výlet do Neapola', 'date' => '2027-04-02', 'kind' => 'plan', 'icon' => '🍕',
+        ])->assertOk()->assertJsonPath('title', 'Výlet do Neapola');
+
+        $event = collect($this->getJson('/api/v1/events')->json())->firstWhere('id', $id);
+        $this->assertSame('2027-04-02', $event['date']);
+        $this->assertNull($event['date_end']);
+        $this->assertNull($event['note']);
+        $this->assertSame('plan', $event['kind']);
+
+        $this->patchJson("/api/v1/events/{$id}", ['title' => '', 'date' => '2027-04-02', 'kind' => 'plan'])
+            ->assertUnprocessable();
+        $this->patchJson('/api/v1/events/999999', ['title' => 'x', 'date' => '2027-04-02', 'kind' => 'plan'])
+            ->assertNotFound();
+
+        $this->deleteJson("/api/v1/events/{$id}")->assertNoContent();
+        $this->assertNull(collect($this->getJson('/api/v1/events')->json())->firstWhere('id', $id));
+    }
+
     public function test_moment_can_have_several_places_linked_on_the_map(): void
     {
         // Geokóder nech nechodí von — súradnice krajiny tu nehrajú rolu.

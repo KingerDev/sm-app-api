@@ -98,7 +98,35 @@ class EventController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $data = $request->validate([
+        $event = Event::create($this->validated($request));
+
+        return response()->json($event, 201);
+    }
+
+    /**
+     * Úprava prepíše udalosť celú — formulár posiela vždy všetky polia.
+     * Vďaka tomu sa dá z viacdňovej spraviť jednodňová (date_end = null)
+     * a zmazať poznámka, čo by pri čiastočnej úprave nešlo rozlíšiť od
+     * „pole neprišlo".
+     */
+    public function update(Request $request, int $id): JsonResponse
+    {
+        $event = Event::findOrFail($id);
+        $data = $this->validated($request);
+
+        $event->update([
+            ...$data,
+            'date_end' => $data['date_end'] ?? null,
+            'icon'     => $data['icon'] ?? null,
+            'note'     => $data['note'] ?? null,
+        ]);
+
+        return response()->json($event);
+    }
+
+    private function validated(Request $request): array
+    {
+        return $request->validate([
             'title'    => 'required|string|max:255',
             'date'     => 'required|date',
             'date_end' => 'nullable|date|after_or_equal:date',
@@ -106,10 +134,6 @@ class EventController extends Controller
             'icon'     => 'nullable|string|max:10',
             'note'     => 'nullable|string',
         ]);
-
-        $event = Event::create($data);
-
-        return response()->json($event, 201);
     }
 
     public function destroy(int $id): JsonResponse

@@ -79,6 +79,7 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/events', [EventController::class, 'index']);
         Route::post('/events', [EventController::class, 'store']);
+        Route::patch('/events/{id}', [EventController::class, 'update'])->whereNumber('id');
         Route::delete('/events/{id}', [EventController::class, 'destroy']);
 
         Route::get('/capsules', [CapsuleController::class, 'index']);
