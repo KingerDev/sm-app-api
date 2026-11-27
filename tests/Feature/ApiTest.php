@@ -446,6 +446,94 @@ class ApiTest extends TestCase
         $this->assertContains('plan', $kinds);
     }
 
+    public function test_new_moment_note_collage_and_magazine_notify_the_partner(): void
+    {
+        \Illuminate\Support\Facades\Http::fake(['exp.host/*' => \Illuminate\Support\Facades\Http::response(['data' => [['status' => 'ok']]])]);
+        \Storage::fake('public');
+
+        $me = User::factory()->create(['name' => 'S', 'username' => 's']);
+        $partner = User::factory()->create(['name' => 'M', 'username' => 'm']);
+        $stranger = User::factory()->create(['name' => 'M', 'username' => 'demo', 'space_id' => 2]);
+
+        // Každý má zaregistrované zariadenie — aj autorka, aj cudzí účet
+        foreach ([[$me, 'ja'], [$partner, 'partner'], [$stranger, 'cudzi']] as [$user, $key]) {
+            $this->actingAs($user)->postJson('/api/v1/push-token', [
+                'token' => "ExponentPushToken[{$key}]", 'platform' => 'ios',
+            ])->assertNoContent();
+        }
+
+        $this->actingAs($me);
+        $this->postJson('/api/v1/moments', ['title' => 'Rím', 'place' => 'Rím, Taliansko', 'date_start' => '2027-03-10'])->assertCreated();
+        $this->postJson('/api/v1/notes', ['text' => 'dnes bolo krásne'])->assertCreated();
+        $this->postJson('/api/v1/magazines', [
+            'title' => 'Náš rok', 'pages' => [['id' => 'a', 'kind' => 'cover', 'title' => 'My']],
+        ])->assertCreated();
+        $this->postJson('/api/v1/collages', [
+            'image' => \Illuminate\Http\UploadedFile::fake()->image('k.jpg', 600, 600), 'title' => 'Koláž z Ríma',
+            'layout' => 'grid', 'format' => 'square', 'photos_count' => 2, 'source_type' => 'photos',
+        ])->assertCreated();
+
+        $sent = collect(\Illuminate\Support\Facades\Http::recorded())->map(fn ($pair) => $pair[0]->data());
+        $this->assertCount(4, $sent);
+
+        // Dostane to len partner: nie autorka a nie účet z iného priestoru
+        foreach ($sent as $messages) {
+            $this->assertSame(['ExponentPushToken[partner]'], array_column($messages, 'to'));
+        }
+
+        $this->assertSame('S pridala moment', $sent[0][0]['title']);
+        $this->assertSame('Rím · Rím, Taliansko', $sent[0][0]['body']);
+        $this->assertSame('moment:rim', $sent[0][0]['data']['target']);
+        $this->assertSame('S pridala chvíľku', $sent[1][0]['title']);
+        $this->assertSame('dnes bolo krásne', $sent[1][0]['body']);
+        $this->assertStringStartsWith('momentka:', $sent[1][0]['data']['target']);
+        $this->assertSame('S vytvorila časopis', $sent[2][0]['title']);
+        $this->assertStringStartsWith('magazine:', $sent[2][0]['data']['target']);
+        $this->assertSame('S vytvorila koláž', $sent[3][0]['title']);
+        $this->assertStringStartsWith('collage-view:', $sent[3][0]['data']['target']);
+    }
+
+    public function test_push_failure_never_breaks_saving_and_dead_tokens_are_dropped(): void
+    {
+        $me = User::factory()->create(['name' => 'M', 'username' => 'm']);
+        $partner = User::factory()->create(['name' => 'S', 'username' => 's']);
+        \App\Models\PushToken::create(['user_id' => $partner->id, 'token' => 'ExponentPushToken[stary]']);
+
+        // Expo nedostupné: moment sa aj tak uloží
+        \Illuminate\Support\Facades\Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('timeout'));
+        $this->actingAs($me)->postJson('/api/v1/notes', ['text' => 'prvá'])->assertCreated();
+        $this->assertDatabaseCount('push_tokens', 1);
+
+        // Odinštalovaná appka: token zmizne, nech sa naň už neposiela
+        \Illuminate\Support\Facades\Http::swap(new \Illuminate\Http\Client\Factory);
+        \Illuminate\Support\Facades\Http::fake(['exp.host/*' => \Illuminate\Support\Facades\Http::response([
+            'data' => [['status' => 'error', 'details' => ['error' => 'DeviceNotRegistered']]],
+        ])]);
+        $this->postJson('/api/v1/notes', ['text' => 'druhá'])->assertCreated();
+        $this->assertDatabaseCount('push_tokens', 0);
+    }
+
+    public function test_push_token_follows_the_device_and_is_removed_on_logout(): void
+    {
+        $m = User::factory()->create(['name' => 'M', 'username' => 'm']);
+        $s = User::factory()->create(['name' => 'S', 'username' => 's']);
+        $token = 'ExponentPushToken[telefon]';
+
+        $this->actingAs($m)->postJson('/api/v1/push-token', ['token' => $token, 'platform' => 'android'])->assertNoContent();
+        // Na tom istom telefóne sa prihlási druhý — token prejde na neho, nezdvojí sa
+        $this->actingAs($s)->postJson('/api/v1/push-token', ['token' => $token])->assertNoContent();
+        $this->assertDatabaseCount('push_tokens', 1);
+        $this->assertDatabaseHas('push_tokens', ['token' => $token, 'user_id' => $s->id]);
+
+        // Cudzí token zmazať nejde, vlastný áno
+        $this->actingAs($m)->deleteJson('/api/v1/push-token', ['token' => $token])->assertNoContent();
+        $this->assertDatabaseCount('push_tokens', 1);
+        $this->actingAs($s)->deleteJson('/api/v1/push-token', ['token' => $token])->assertNoContent();
+        $this->assertDatabaseCount('push_tokens', 0);
+
+        $this->postJson('/api/v1/push-token', ['token' => 'nezmysel'])->assertUnprocessable();
+    }
+
     public function test_event_can_be_edited_and_deleted(): void
     {
         $this->actingAs($this->actingUser());

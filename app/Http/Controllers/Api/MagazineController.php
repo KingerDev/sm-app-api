@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Magazine;
+use App\Support\Push;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -24,7 +25,12 @@ class MagazineController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        return response()->json(Magazine::create(self::validated($request)), 201);
+        $magazine = Magazine::create(self::validated($request));
+
+        $me = $request->user();
+        Push::toPartner($me, $me->name.' '.Push::verb($me, 'vytvoril', 'vytvorila').' časopis', $magazine->title, 'magazine:'.$magazine->id);
+
+        return response()->json($magazine, 201);
     }
 
     public function update(Request $request, int $id): JsonResponse

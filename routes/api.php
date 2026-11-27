@@ -29,6 +29,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/auth/user', [AuthController::class, 'user']);
         Route::patch('/auth/account', [AuthController::class, 'updateAccount']);
 
+        Route::post('/push-token', [\App\Http\Controllers\Api\PushTokenController::class, 'store']);
+        Route::delete('/push-token', [\App\Http\Controllers\Api\PushTokenController::class, 'destroy']);
+
         Route::get('/stats', [StatsController::class, 'index']);
 
         // Pády natívnej appky

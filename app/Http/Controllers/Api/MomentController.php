@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Moment;
 use App\Support\Places;
+use App\Support\Push;
 use App\Support\SkDate;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -59,6 +60,14 @@ class MomentController extends Controller
         foreach ($links as [$country, $city]) {
             Places::ensureCity(Places::ensureCountry($country), $city, $moment->slug);
         }
+
+        $me = $request->user();
+        Push::toPartner(
+            $me,
+            $me->name.' '.Push::verb($me, 'pridal', 'pridala').' moment',
+            $moment->title.' · '.$moment->place_short,
+            'moment:'.$moment->slug,
+        );
 
         return response()->json($moment->load('photos.comments'), 201);
     }

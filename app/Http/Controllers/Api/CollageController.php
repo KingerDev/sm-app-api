@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Collage;
+use App\Support\Push;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -38,6 +39,9 @@ class CollageController extends Controller
             'source_type' => $data['source_type'],
             'source_id' => $data['source_id'] ?? null,
         ]);
+
+        $me = $request->user();
+        Push::toPartner($me, $me->name.' '.Push::verb($me, 'vytvoril', 'vytvorila').' koláž', $collage->title, 'collage-view:'.$collage->id);
 
         return response()->json($collage, 201);
     }

@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Note;
 use App\Support\Images;
 use App\Support\Places;
+use App\Support\Push;
+use Illuminate\Support\Str;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -61,6 +63,14 @@ class NoteController extends Controller
         }
 
         $note->save();
+
+        $me = $request->user();
+        Push::toPartner(
+            $me,
+            $me->name.' '.Push::verb($me, 'pridal', 'pridala').' chvíľku',
+            Str::limit($note->text, 90),
+            'momentka:'.$note->id,
+        );
 
         return response()->json($note, 201);
     }
