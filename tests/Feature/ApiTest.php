@@ -474,23 +474,64 @@ class ApiTest extends TestCase
         ])->assertCreated();
 
         $sent = collect(\Illuminate\Support\Facades\Http::recorded())->map(fn ($pair) => $pair[0]->data());
-        $this->assertCount(4, $sent);
+        // Moment a chvíľka sa neohlasujú, len koláž a časopis
+        $this->assertCount(2, $sent);
 
         // Dostane to len partner: nie autorka a nie účet z iného priestoru
         foreach ($sent as $messages) {
             $this->assertSame(['ExponentPushToken[partner]'], array_column($messages, 'to'));
         }
 
-        $this->assertSame('S pridala moment', $sent[0][0]['title']);
-        $this->assertSame('Rím · Rím, Taliansko', $sent[0][0]['body']);
-        $this->assertSame('moment:rim', $sent[0][0]['data']['target']);
-        $this->assertSame('S pridala chvíľku', $sent[1][0]['title']);
-        $this->assertSame('dnes bolo krásne', $sent[1][0]['body']);
-        $this->assertStringStartsWith('momentka:', $sent[1][0]['data']['target']);
-        $this->assertSame('S vytvorila časopis', $sent[2][0]['title']);
-        $this->assertStringStartsWith('magazine:', $sent[2][0]['data']['target']);
-        $this->assertSame('S vytvorila koláž', $sent[3][0]['title']);
-        $this->assertStringStartsWith('collage-view:', $sent[3][0]['data']['target']);
+        $this->assertSame('S vytvorila časopis', $sent[0][0]['title']);
+        $this->assertStringStartsWith('magazine:', $sent[0][0]['data']['target']);
+        $this->assertSame('S vytvorila koláž', $sent[1][0]['title']);
+        $this->assertStringStartsWith('collage-view:', $sent[1][0]['data']['target']);
+    }
+
+    public function test_moment_and_note_have_a_conversation_and_reply_notifies_partner(): void
+    {
+        \Illuminate\Support\Facades\Http::fake(['exp.host/*' => \Illuminate\Support\Facades\Http::response(['data' => []])]);
+
+        $m = User::factory()->create(['name' => 'M', 'username' => 'm']);
+        $s = User::factory()->create(['name' => 'S', 'username' => 's']);
+        \App\Models\PushToken::create(['user_id' => $m->id, 'token' => 'ExponentPushToken[martin]']);
+
+        $this->actingAs($m);
+        $slug = $this->postJson('/api/v1/moments', ['title' => 'Rím', 'place' => 'Rím, Taliansko', 'date_start' => '2027-03-10'])->json('slug');
+        $noteId = $this->postJson('/api/v1/notes', ['text' => 'dnes bolo krásne'])->json('id');
+
+        // Odpovedá ten druhý; autor sa berie z prihláseného, nie z požiadavky
+        $this->actingAs($s);
+        $this->postJson("/api/v1/moments/{$slug}/comments", ['text' => '  Chcem ísť znova  ', 'who' => 'M'])
+            ->assertCreated()->assertJsonPath('who', 'S')->assertJsonPath('text', 'Chcem ísť znova');
+        $this->postJson("/api/v1/notes/{$noteId}/comments", ['text' => 'Aj mne'])->assertCreated();
+        $this->postJson("/api/v1/notes/{$noteId}/comments", ['text' => str_repeat('a', 501)])->assertUnprocessable();
+
+        // Vlákno chodí s momentom aj s chvíľkou
+        $moment = $this->getJson("/api/v1/moments/{$slug}")->json();
+        $this->assertSame(['Chcem ísť znova'], array_column($moment['comments'], 'text'));
+        $this->assertNotEmpty($moment['comments'][0]['when']);
+        $this->assertSame(['Aj mne'], array_column($this->getJson('/api/v1/notes')->json('0.comments'), 'text'));
+
+        // Martinovi prišli dve správy a vedú rovno k rozhovoru
+        $sent = collect(\Illuminate\Support\Facades\Http::recorded())->map(fn ($pair) => $pair[0]->data()[0]);
+        $this->assertCount(2, $sent);
+        $this->assertSame('S napísala · Rím', $sent[0]['title']);
+        $this->assertSame('Chcem ísť znova', $sent[0]['body']);
+        $this->assertSame('moment:'.$slug, $sent[0]['data']['target']);
+        $this->assertSame('momentka:'.$noteId, $sent[1]['data']['target']);
+
+        // Cudziu správu zmazať nemožno, svoju áno
+        $id = $moment['comments'][0]['id'];
+        $this->actingAs($m)->deleteJson("/api/v1/comments/{$id}")->assertForbidden();
+        $this->actingAs($s)->deleteJson("/api/v1/comments/{$id}")->assertNoContent();
+
+        // So zmazaným momentom zmizne aj rozhovor; chvíľka sa dá vrátiť aj s ním
+        $this->postJson("/api/v1/moments/{$slug}/comments", ['text' => 'ešte jedna'])->assertCreated();
+        $this->deleteJson("/api/v1/moments/{$slug}")->assertSuccessful();
+        $this->deleteJson("/api/v1/notes/{$noteId}")->assertNoContent();
+        $this->assertDatabaseCount('comments', 1);
+        $this->postJson("/api/v1/notes/{$noteId}/restore")->assertOk()->assertJsonPath('comments.0.text', 'Aj mne');
     }
 
     public function test_push_failure_never_breaks_saving_and_dead_tokens_are_dropped(): void
@@ -499,9 +540,9 @@ class ApiTest extends TestCase
         $partner = User::factory()->create(['name' => 'S', 'username' => 's']);
         \App\Models\PushToken::create(['user_id' => $partner->id, 'token' => 'ExponentPushToken[stary]']);
 
-        // Expo nedostupné: moment sa aj tak uloží
+        // Expo nedostupné: časopis sa aj tak uloží
         \Illuminate\Support\Facades\Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('timeout'));
-        $this->actingAs($me)->postJson('/api/v1/notes', ['text' => 'prvá'])->assertCreated();
+        $this->actingAs($me)->postJson('/api/v1/magazines', ['title' => 'Náš rok', 'pages' => [['id' => 'a', 'kind' => 'cover', 'title' => 'My']]])->assertCreated();
         $this->assertDatabaseCount('push_tokens', 1);
 
         // Odinštalovaná appka: token zmizne, nech sa naň už neposiela
@@ -509,7 +550,7 @@ class ApiTest extends TestCase
         \Illuminate\Support\Facades\Http::fake(['exp.host/*' => \Illuminate\Support\Facades\Http::response([
             'data' => [['status' => 'error', 'details' => ['error' => 'DeviceNotRegistered']]],
         ])]);
-        $this->postJson('/api/v1/notes', ['text' => 'druhá'])->assertCreated();
+        $this->postJson('/api/v1/magazines', ['title' => 'Náš rok', 'pages' => [['id' => 'a', 'kind' => 'cover', 'title' => 'My']]])->assertCreated();
         $this->assertDatabaseCount('push_tokens', 0);
     }
 

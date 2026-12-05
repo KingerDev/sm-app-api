@@ -50,6 +50,7 @@ class SpaceTest extends TestCase
         ], ['Accept' => 'application/json'])->assertSuccessful()->json('0.id') ?? Photo::value('id');
 
         $this->postJson("/api/v1/photos/{$photoId}/comments", ['text' => 'len pre nás'])->assertSuccessful();
+        $commentId = $this->postJson("/api/v1/moments/{$slug}/comments", ['text' => 'naša odpoveď'])->json('id');
         $noteId = $this->postJson('/api/v1/notes', ['text' => 'naša chvíľka', 'date' => '2026-06-02'])
             ->assertSuccessful()->json('id');
         $this->patchJson('/api/v1/settings', ['key' => 'together_since', 'value' => '2024-12-01'])->assertOk();
@@ -61,7 +62,7 @@ class SpaceTest extends TestCase
             'title' => 'Náš časopis', 'pages' => [['id' => 'a', 'kind' => 'cover', 'title' => 'My']],
         ])->assertCreated();
 
-        return compact('slug', 'momentId', 'photoId', 'noteId', 'eventId');
+        return compact('slug', 'momentId', 'photoId', 'noteId', 'eventId', 'commentId');
     }
 
     public function test_cudzi_ucet_nevidi_nic_z_nasho(): void
@@ -91,6 +92,9 @@ class SpaceTest extends TestCase
         $this->deleteJson("/api/v1/photos/{$nase['photoId']}")->assertNotFound();
         $this->patchJson("/api/v1/photos/{$nase['photoId']}/pin")->assertNotFound();
         $this->postJson("/api/v1/photos/{$nase['photoId']}/comments", ['text' => 'x'])->assertNotFound();
+        $this->postJson("/api/v1/moments/{$nase['slug']}/comments", ['text' => 'x'])->assertNotFound();
+        $this->postJson("/api/v1/notes/{$nase['noteId']}/comments", ['text' => 'x'])->assertNotFound();
+        $this->deleteJson("/api/v1/comments/{$nase['commentId']}")->assertNotFound();
         $this->deleteJson("/api/v1/notes/{$nase['noteId']}")->assertNotFound();
         $this->postJson("/api/v1/notes/{$nase['noteId']}/restore")->assertNotFound();
         $this->patchJson("/api/v1/events/{$nase['eventId']}", ['title' => 'x', 'date' => '2027-01-05', 'kind' => 'plan'])

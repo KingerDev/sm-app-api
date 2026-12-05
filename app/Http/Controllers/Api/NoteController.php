@@ -6,8 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Note;
 use App\Support\Images;
 use App\Support\Places;
-use App\Support\Push;
-use Illuminate\Support\Str;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,7 +15,7 @@ class NoteController extends Controller
     public function index(): JsonResponse
     {
         return response()->json(
-            Note::orderByDesc('date')->orderByDesc('id')->get()
+            Note::with('comments')->orderByDesc('date')->orderByDesc('id')->get()
         );
     }
 
@@ -64,15 +62,7 @@ class NoteController extends Controller
 
         $note->save();
 
-        $me = $request->user();
-        Push::toPartner(
-            $me,
-            $me->name.' '.Push::verb($me, 'pridal', 'pridala').' chvíľku',
-            Str::limit($note->text, 90),
-            'momentka:'.$note->id,
-        );
-
-        return response()->json($note, 201);
+        return response()->json($note->load('comments'), 201);
     }
 
     public function update(Request $request, int $id): JsonResponse
@@ -124,7 +114,7 @@ class NoteController extends Controller
 
         $note->save();
 
-        return response()->json($note);
+        return response()->json($note->load('comments'));
     }
 
     public function destroy(int $id): JsonResponse
@@ -142,7 +132,7 @@ class NoteController extends Controller
         $note = Note::withTrashed()->findOrFail($id);
         $note->restore();
 
-        return response()->json($note->fresh());
+        return response()->json($note->fresh()->load('comments'));
     }
 
     /** Založí krajinu/mesto na mape, ak chvíľka prišla s novým miestom. */

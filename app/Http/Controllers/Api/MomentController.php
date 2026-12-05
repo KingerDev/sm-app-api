@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Moment;
 use App\Support\Places;
-use App\Support\Push;
 use App\Support\SkDate;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -25,14 +24,14 @@ class MomentController extends Controller
     public function index(): JsonResponse
     {
         return response()->json(
-            Moment::with('photos.comments')->orderByDesc('date_start')->get()
+            Moment::with(['photos.comments', 'comments'])->orderByDesc('date_start')->get()
         );
     }
 
     public function show(string $slug): JsonResponse
     {
         return response()->json(
-            Moment::with('photos.comments')->where('slug', $slug)->firstOrFail()
+            Moment::with(['photos.comments', 'comments'])->where('slug', $slug)->firstOrFail()
         );
     }
 
@@ -61,15 +60,7 @@ class MomentController extends Controller
             Places::ensureCity(Places::ensureCountry($country), $city, $moment->slug);
         }
 
-        $me = $request->user();
-        Push::toPartner(
-            $me,
-            $me->name.' '.Push::verb($me, 'pridal', 'pridala').' moment',
-            $moment->title.' · '.$moment->place_short,
-            'moment:'.$moment->slug,
-        );
-
-        return response()->json($moment->load('photos.comments'), 201);
+        return response()->json($moment->load(['photos.comments', 'comments']), 201);
     }
 
     public function update(Request $request, string $slug): JsonResponse
@@ -112,7 +103,7 @@ class MomentController extends Controller
 
         $moment->update($data);
 
-        return response()->json($moment->load('photos.comments'));
+        return response()->json($moment->load(['photos.comments', 'comments']));
     }
 
     public function destroy(string $slug): JsonResponse

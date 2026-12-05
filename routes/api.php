@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\GiftController;
 use App\Http\Controllers\Api\MagazineController;
 use App\Http\Controllers\Api\MomentController;
 use App\Http\Controllers\Api\NoteController;
+use App\Http\Controllers\Api\CommentController;
 use App\Http\Controllers\Api\PhotoCommentController;
 use App\Http\Controllers\Api\PhotoController;
 use App\Http\Controllers\Api\SettingsController;
@@ -58,6 +59,11 @@ Route::prefix('v1')->group(function () {
         Route::patch('/photos/{id}/pin', [PhotoController::class, 'togglePin']);
         Route::post('/photos/{id}/comments', [PhotoCommentController::class, 'store']);
         Route::delete('/photo-comments/{id}', [PhotoCommentController::class, 'destroy']);
+
+        // Rozhovor pod momentom a chvíľkou
+        Route::post('/moments/{slug}/comments', [CommentController::class, 'storeForMoment']);
+        Route::post('/notes/{id}/comments', [CommentController::class, 'storeForNote']);
+        Route::delete('/comments/{id}', [CommentController::class, 'destroy']);
         // POST kvôli multipart uploadu výrezu (PHP nespracuje súbory v PATCH)
         Route::match(['patch', 'post'], '/photos/{id}/cover', [PhotoController::class, 'setCover']);
         Route::delete('/photos/{id}', [PhotoController::class, 'destroy']);

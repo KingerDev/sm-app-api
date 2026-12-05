@@ -32,11 +32,18 @@ class Moment extends Model
             ->orderBy('sort_order');
     }
 
+    /** Rozhovor pod momentom — od najstaršej správy. */
+    public function comments(): MorphMany
+    {
+        return $this->morphMany(Comment::class, 'commentable')->orderBy('id');
+    }
+
     protected static function booted(): void
     {
         // so zmazaným momentom odídu aj jeho fotky (súbory + záznamy)
         static::deleting(function (Moment $moment) {
             $moment->photos->each->delete();
+            $moment->comments()->delete();
         });
     }
 }

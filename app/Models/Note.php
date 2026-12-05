@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToSpace;
 use App\Support\SkDate;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Storage;
 
@@ -52,6 +53,12 @@ class Note extends Model
         return $this->kind === 'video';
     }
 
+    /** Rozhovor pod chvíľkou — od najstaršej správy. */
+    public function comments(): MorphMany
+    {
+        return $this->morphMany(Comment::class, 'commentable')->orderBy('id');
+    }
+
     protected static function booted(): void
     {
         static::deleting(function (Note $note) {
@@ -59,6 +66,8 @@ class Note extends Model
             // len ako text a obrázok by bol nenávratne preč.
             if ($note->isForceDeleting()) {
                 \App\Support\Images::delete($note->photo_path, $note->photo_thumb_path);
+                // rozhovor ide preč až s chvíľkou natrvalo — po „vrátiť" má ostať
+                $note->comments()->delete();
             }
         });
     }
