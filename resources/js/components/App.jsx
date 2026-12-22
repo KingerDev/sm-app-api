@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { TabBar } from './shell';
 import Login from '../screens/Login';
@@ -18,9 +18,21 @@ import Wrapped, { monthlySlidesFor } from '../screens/Wrapped';
 const TABS = ['home', 'bucket', 'gallery', 'map', 'stats'];
 
 export default function App() {
-    const { user, booting, ready, wrapped } = useStore();
+    const { user, booting, ready, wrapped, moments } = useStore();
     const [tab, setTab] = useState('home');
     const [overlay, setOverlay] = useState(null);
+
+    // Odkaz z NFC nálepky (/f/<id fotky>) v telefóne bez appky. Adresa sa hneď
+    // vráti na „/", inak by obnovenie stránky fotku otváralo stále dokola.
+    useEffect(() => {
+        if (!user || !ready) return;
+        const id = window.location.pathname.match(/^\/f\/(\d+)\/?$/)?.[1];
+        if (!id) return;
+
+        window.history.replaceState(null, '', '/');
+        const m = moments.find(mm => (mm.photos ?? []).some(p => String(p.id) === id));
+        if (m) setOverlay(`moment:${m.slug}?photo=${id}&tag=1`);
+    }, [user, ready, moments]);
 
     if (booting || (user && !ready)) {
         return (
@@ -64,11 +76,12 @@ export default function App() {
         if (!overlay) return null;
 
         if (overlay.startsWith('moment:')) {
-            // „moment:slug?photo=12" — Domov ňou otvára rozhovor pri konkrétnej fotke
+            // „moment:slug?photo=12" — Domov ňou otvára rozhovor pri konkrétnej fotke,
+            // s „&tag=1" (NFC nálepka) sa otvorí len samotná fotka
             const [slug, query] = overlay.slice(7).split('?');
-            const photo = new URLSearchParams(query || '').get('photo');
+            const params = new URLSearchParams(query || '');
 
-            return <MomentDetail slug={slug} photo={photo} onBack={close} navigate={navigate} />;
+            return <MomentDetail slug={slug} photo={params.get('photo')} tag={!!params.get('tag')} onBack={close} navigate={navigate} />;
         }
         if (overlay === 'moment-add') {
             return <MomentForm onBack={close} navigate={navigate} />;

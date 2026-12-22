@@ -8,7 +8,7 @@ import { lastCommentId, markSeen } from '../lib/photoTalk';
 import PhotoEditor from '../components/PhotoEditor';
 import CoverPicker from '../components/CoverPicker';
 
-export default function MomentDetail({ slug, photo: photoParam, onBack, navigate }) {
+export default function MomentDetail({ slug, photo: photoParam, tag, onBack, navigate }) {
     const { moments, refresh, user } = useStore();
     const [sheet, setSheet] = useState(null); // 'menu' | 'all'
     const [lightbox, setLightbox] = useState(null); // index otvorenej fotky
@@ -53,10 +53,12 @@ export default function MomentDetail({ slug, photo: photoParam, onBack, navigate
         if (at < 0) return;
 
         openedFromLink.current = true;
+        setLightbox(at);
+        if (tag) return;
+
         markSeen(items[at].id, lastCommentId(items[at]));
         setThread(true);
-        setLightbox(at);
-    }, [photoParam, items]);
+    }, [photoParam, tag, items]);
 
     const togglePin = wrap(async (photo) => {
         if (!photo.real) return;
