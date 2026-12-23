@@ -4,7 +4,9 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { Icons, Photo, Sheet, coverSrc, photoUrl } from '../components/shell';
 import Lightbox from '../components/Lightbox';
+import { ReactionBadge } from '../components/Reactions';
 import { lastCommentId, markSeen } from '../lib/photoTalk';
+import { withReaction } from '../lib/reactions';
 import PhotoEditor from '../components/PhotoEditor';
 import CoverPicker from '../components/CoverPicker';
 
@@ -13,6 +15,10 @@ export default function MomentDetail({ slug, photo: photoParam, tag, onBack, nav
     const [sheet, setSheet] = useState(null); // 'menu' | 'all'
     const [lightbox, setLightbox] = useState(null); // index otvorenej fotky
     const [thread, setThread] = useState(false);
+    // Moje reakcie, ktoré server ešte nepotvrdil: id fotky → emoji (null = zrušená)
+    const [reacting, setReacting] = useState({});
+    const reactTurn = useRef({});
+    const reactQueue = useRef(Promise.resolve());
     const openedFromLink = useRef(false);
     const [progress, setProgress] = useState(null); // { done, total } počas nahrávania
     const uploading = progress !== null;
@@ -29,7 +35,8 @@ export default function MomentDetail({ slug, photo: photoParam, tag, onBack, nav
     const real = (m.photos || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
     const hasReal = real.length > 0;
     const items = hasReal
-        ? real.map(p => ({ id: p.id, url: p.url, thumb: p.thumb_url || p.url, pinned: !!p.is_pinned, cover: !!p.is_cover, real: true, isVideo: !!p.is_video, comments: p.comments ?? [] }))
+        ? real.map(p => ({ id: p.id, url: p.url, thumb: p.thumb_url || p.url, pinned: !!p.is_pinned, cover: !!p.is_cover, real: true, isVideo: !!p.is_video, comments: p.comments ?? [],
+            reactions: user && p.id in reacting ? withReaction(p.reactions, user.name, reacting[p.id]) : p.reactions }))
         : Array.from({ length: Math.min(m.photos_count || 0, 12) }).map((_, i) => ({
             id: `ph-${i}`, url: photoUrl({ seed: m.seed, index: i }), pinned: false, real: false,
         }));
@@ -95,6 +102,28 @@ export default function MomentDetail({ slug, photo: photoParam, tag, onBack, nav
         await api.delete(`/photo-comments/${commentId}`);
         await refresh('moments');
     });
+
+    // Zápisy idú po jednom: pri rýchlom prepínaní by inak staršia požiadavka mohla
+    // dobehnúť neskôr a prepísať novšiu. Čo medzitým zastaralo, sa ani neposiela.
+    const react = (photo, emoji) => {
+        const { id } = photo;
+        const turn = (reactTurn.current[id] ?? 0) + 1;
+        const isLast = () => reactTurn.current[id] === turn;
+        reactTurn.current[id] = turn;
+        setReacting((prev) => ({ ...prev, [id]: emoji }));
+
+        reactQueue.current = reactQueue.current.then(async () => {
+            if (!isLast()) return;
+            try {
+                if (emoji) await api.post(`/photos/${id}/reaction`, { emoji });
+                else await api.delete(`/photos/${id}/reaction`);
+                await refresh('moments');
+            } catch (e) {
+                if (isLast()) setError(e.message || 'Reakcia sa neuložila.');
+            }
+            if (isLast()) setReacting(({ [id]: _done, ...rest }) => rest);
+        });
+    };
 
     const openThread = (photoId) => {
         const at = items.findIndex(it => it.id === photoId);
@@ -255,6 +284,7 @@ export default function MomentDetail({ slug, photo: photoParam, tag, onBack, nav
                                                 style={{ width: 180, height: 230, borderRadius: 14, flexShrink: 0, cursor: 'pointer' }}>
                                                 <PhotoHeart pinned onClick={(e) => { e.stopPropagation(); togglePin(p); }} />
                                                 <PhotoChat count={p.comments?.length ?? 0} onClick={() => openThread(p.id)} />
+                                                <ReactionBadge reactions={p.reactions} />
                                             </Photo>
                                         ))
                                         : Array.from({ length: pinnedCount }).map((_, i) => (
@@ -279,6 +309,7 @@ export default function MomentDetail({ slug, photo: photoParam, tag, onBack, nav
                                 style={{ aspectRatio: '1', borderRadius: 4, cursor: 'pointer' }}>
                                 {p.real && <PhotoHeart pinned={p.pinned} onClick={(e) => { e.stopPropagation(); togglePin(p); }} />}
                                 <PhotoChat count={p.comments?.length ?? 0} onClick={() => openThread(p.id)} />
+                                <ReactionBadge reactions={p.reactions} />
                             </Photo>
                         ))}
                     </div>
@@ -425,6 +456,7 @@ export default function MomentDetail({ slug, photo: photoParam, tag, onBack, nav
                     onOpenThread={seen}
                     onAddComment={addComment}
                     onDeleteComment={deleteComment}
+                    onReact={react}
                 />
             )}
 
@@ -482,6 +514,7 @@ export default function MomentDetail({ slug, photo: photoParam, tag, onBack, nav
                                                 display: 'grid', placeItems: 'center', color: 'var(--paper)',
                                             }}>{cloneElement(Icons.trash, { style: { width: 14, height: 14 } })}</button>
                                             <PhotoChat count={p.comments?.length ?? 0} onClick={() => openThread(p.id)} />
+                                            <ReactionBadge reactions={p.reactions} />
                                         </>
                                     ) : (
                                         i < pinnedCount && (

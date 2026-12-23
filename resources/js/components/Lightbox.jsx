@@ -1,6 +1,8 @@
 // Lightbox — fullscreen prehliadač fotiek s listovaním (šípky, swipe, klávesnica)
 import { cloneElement, useCallback, useEffect, useRef, useState } from 'react';
 import { Icons } from './shell';
+import { ReactionBar, ReactionBurst, ReactionPicker } from './Reactions';
+import { HEART, isDoubleTap, pickReaction, reactionOf } from '../lib/reactions';
 
 /**
  * Koľko sa zmestí do jednej správy. Rovnaké číslo má server vo validácii aj
@@ -13,7 +15,7 @@ const whoColor = (who) => (who === 'S' ? '#e8b4c8' : who === 'M' ? '#9fd6a8' : '
 
 export default function Lightbox({
     items, index, onClose, onTogglePin, onDelete, onSetCover,
-    me, onAddComment, onDeleteComment, thread: threadAtStart, onOpenThread,
+    me, onAddComment, onDeleteComment, thread: threadAtStart, onOpenThread, onReact,
 }) {
     const [i, setI] = useState(index ?? 0);
     const [thread, setThread] = useState(!!threadAtStart);
@@ -22,6 +24,12 @@ export default function Lightbox({
     const [failed, setFailed] = useState(false);
     const touchX = useRef(null);
     const threadRef = useRef(null);
+    // Reakcie: dvojité ťuknutie dá srdiečko, podržanie otvorí výber.
+    const rootRef = useRef(null);
+    const lastTap = useRef(null);
+    const hold = useRef(null);
+    const [picker, setPicker] = useState(null); // { x, y } v rámci prehliadača
+    const [burst, setBurst] = useState(null);
 
     const prev = useCallback(() => setI(v => (v - 1 + items.length) % items.length), [items.length]);
     const next = useCallback(() => setI(v => (v + 1) % items.length), [items.length]);
@@ -30,13 +38,17 @@ export default function Lightbox({
         const onKey = (e) => {
             // Počas rozhovoru patria šípky aj Escape textovému poľu
             if (thread) return;
+            if (picker) {
+                if (e.key === 'Escape') setPicker(null);
+                return;
+            }
             if (e.key === 'Escape') onClose();
             if (e.key === 'ArrowLeft') prev();
             if (e.key === 'ArrowRight') next();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [onClose, prev, next, thread]);
+    }, [onClose, prev, next, thread, picker]);
 
     // Keď sa zmaže posledná fotka, zavri; inak drž index v rozsahu
     useEffect(() => {
@@ -73,6 +85,42 @@ export default function Lightbox({
         onDeleteComment(photo, c.id);
     };
 
+    const canReact = !!photo.real && !!onReact && !!me;
+    const myReaction = reactionOf(photo.reactions, me);
+
+    /** Poloha v prehliadači — na počítači nie je cez celé okno. */
+    const at = (e) => {
+        const box = rootRef.current.getBoundingClientRect();
+        return { x: e.clientX - box.left, y: e.clientY - box.top };
+    };
+
+    // Emoji vyskočí hneď, na odpoveď servera sa nečaká.
+    const react = (emoji, { x, y }) => {
+        if (emoji) setBurst({ key: Date.now(), emoji, x, y });
+        if (emoji !== myReaction) onReact(photo, emoji);
+    };
+
+    const onPhotoTap = (e) => {
+        if (!canReact || thread) return;
+        const tap = { ...at(e), at: Date.now() };
+        const double = isDoubleTap(lastTap.current, tap);
+        lastTap.current = double ? null : tap;
+        // Dvojité ťuknutie srdce len dáva — zruší sa ťuknutím na čip pod fotkou.
+        if (double) react(HEART, tap);
+    };
+
+    const stopHold = () => { clearTimeout(hold.current?.timer); hold.current = null; };
+    const startHold = (e) => {
+        if (!canReact || thread || e.button !== 0) return;
+        const from = at(e);
+        hold.current = { from, timer: setTimeout(() => { hold.current = null; setPicker(from); }, 400) };
+    };
+    const moveHold = (e) => {
+        if (!hold.current) return;
+        const { x, y } = at(e);
+        if (Math.hypot(x - hold.current.from.x, y - hold.current.from.y) > 10) stopHold();
+    };
+
     const navBtn = (side, onClick, icon) => (
         <button onClick={onClick} style={{
             position: 'absolute', [side]: 8, top: '50%', transform: 'translateY(-50%)',
@@ -85,6 +133,7 @@ export default function Lightbox({
 
     return (
         <div
+            ref={rootRef}
             style={{
                 position: 'absolute', inset: 0, zIndex: 60,
                 background: 'rgba(12, 16, 13, 0.96)',
@@ -93,7 +142,7 @@ export default function Lightbox({
             }}
             onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
             onTouchEnd={(e) => {
-                if (touchX.current === null || thread) return;
+                if (touchX.current === null || thread || picker) return;
                 const dx = e.changedTouches[0].clientX - touchX.current;
                 touchX.current = null;
                 if (Math.abs(dx) > 40) (dx > 0 ? prev() : next());
@@ -154,7 +203,16 @@ export default function Lightbox({
             <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'grid', placeItems: 'center' }}
                 onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
                 <img src={photo.url} alt=""
+                    onClick={onPhotoTap}
+                    onPointerDown={startHold}
+                    onPointerMove={moveHold}
+                    onPointerUp={stopHold}
+                    onPointerCancel={stopHold}
+                    onPointerLeave={stopHold}
+                    // Podržanie patrí reakcii, nie ponuke prehliadača. Pravé tlačidlo myši ju otvorí ďalej.
+                    onContextMenu={(e) => { if (canReact && e.nativeEvent.pointerType === 'touch') e.preventDefault(); }}
                     style={{
+                        touchAction: 'manipulation', WebkitTouchCallout: canReact ? 'none' : undefined,
                         maxWidth: '100%', maxHeight: '100%',
                         objectFit: 'contain', userSelect: 'none',
                         animation: 'fadeIn 160ms ease both',
@@ -164,6 +222,29 @@ export default function Lightbox({
                 {items.length > 1 && navBtn('left', prev, Icons.back)}
                 {items.length > 1 && navBtn('right', next, Icons.arrow)}
             </div>
+
+            {/* Reakcie */}
+            {!thread && (canReact || photo.reactions?.length > 0) && (
+                <ReactionBar
+                    reactions={photo.reactions}
+                    me={me}
+                    whoColor={whoColor}
+                    onToggle={canReact ? (emoji) => onReact(photo, pickReaction(myReaction, emoji)) : undefined}
+                    onAdd={canReact ? (e) => setPicker(at(e)) : undefined}
+                />
+            )}
+
+            {burst && <ReactionBurst key={burst.key} {...burst} />}
+
+            {picker && canReact && (
+                <ReactionPicker
+                    y={picker.y}
+                    current={myReaction}
+                    height={rootRef.current.clientHeight}
+                    onPick={(emoji) => { setPicker(null); react(pickReaction(myReaction, emoji), picker); }}
+                    onClose={() => setPicker(null)}
+                />
+            )}
 
             {/* Posledná správa */}
             {!thread && last && (

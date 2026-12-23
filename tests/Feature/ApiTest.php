@@ -302,6 +302,56 @@ class ApiTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_kazdy_ma_na_fotke_jednu_reakciu(): void
+    {
+        \Storage::fake('public');
+        $this->actingAs($this->actingUser());
+
+        $moment = \App\Models\Moment::create([
+            'slug' => 'reakcie-test', 'title' => 'Reakcie', 'place' => 'doma',
+            'place_short' => 'doma', 'date_start' => '2026-07-07',
+            'date_display' => '7. júl 2026', 'date_short' => 'júl 2026', 'seed' => 'home',
+        ]);
+
+        $this->post('/api/v1/photos', [
+            'type' => 'moment', 'id' => $moment->id,
+            'files' => [\Illuminate\Http\Testing\File::image('a.jpg', 800, 600)],
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $id = \App\Models\Photo::first()->id;
+
+        // autor sa berie z prihlásenia, nie z požiadavky
+        $this->postJson("/api/v1/photos/{$id}/reaction", ['emoji' => '❤️', 'who' => 'S'])
+            ->assertOk()
+            ->assertExactJson([['who' => 'M', 'emoji' => '❤️']]);
+
+        // druhá reakcia toho istého prvú nahradí
+        $this->postJson("/api/v1/photos/{$id}/reaction", ['emoji' => '😂'])
+            ->assertExactJson([['who' => 'M', 'emoji' => '😂']]);
+
+        $this->actingAs(User::factory()->create(['name' => 'S', 'email' => 's@sm.app']));
+        $this->postJson("/api/v1/photos/{$id}/reaction", ['emoji' => '🫶🏽'])->assertOk();
+
+        // chodia s momentom
+        $this->assertSame(
+            [['who' => 'M', 'emoji' => '😂'], ['who' => 'S', 'emoji' => '🫶🏽']],
+            $this->getJson('/api/v1/moments/reakcie-test')->json('photos.0.reactions'),
+        );
+
+        // zrušiť sa dá len vlastná, a opakované zrušenie nie je chyba
+        $this->deleteJson("/api/v1/photos/{$id}/reaction")->assertExactJson([['who' => 'M', 'emoji' => '😂']]);
+        $this->deleteJson("/api/v1/photos/{$id}/reaction")->assertOk();
+
+        foreach (['', 'ahoj', 'a', '7', '!', '❤️❤️', '<b>', '❤️a'] as $zle) {
+            $this->postJson("/api/v1/photos/{$id}/reaction", ['emoji' => $zle])->assertUnprocessable();
+        }
+
+        // so zmazanou fotkou odídu aj reakcie
+        $this->assertDatabaseCount('photo_reactions', 1);
+        $this->deleteJson("/api/v1/photos/{$id}")->assertNoContent();
+        $this->assertDatabaseCount('photo_reactions', 0);
+    }
+
     public function test_only_own_comment_can_be_deleted(): void
     {
         \Storage::fake('public');

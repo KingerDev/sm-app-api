@@ -50,6 +50,12 @@ class Photo extends Model
         return $this->hasMany(PhotoComment::class)->orderBy('id');
     }
 
+    /** Reakcie na fotku, najviac jedna od každého. */
+    public function reactions(): HasMany
+    {
+        return $this->hasMany(PhotoReaction::class)->orderBy('id');
+    }
+
     public function photoable(): MorphTo
     {
         return $this->morphTo();

@@ -24,14 +24,14 @@ class MomentController extends Controller
     public function index(): JsonResponse
     {
         return response()->json(
-            Moment::with(['photos.comments', 'comments'])->orderByDesc('date_start')->get()
+            Moment::with(['photos.comments', 'photos.reactions', 'comments'])->orderByDesc('date_start')->get()
         );
     }
 
     public function show(string $slug): JsonResponse
     {
         return response()->json(
-            Moment::with(['photos.comments', 'comments'])->where('slug', $slug)->firstOrFail()
+            Moment::with(['photos.comments', 'photos.reactions', 'comments'])->where('slug', $slug)->firstOrFail()
         );
     }
 
@@ -60,7 +60,7 @@ class MomentController extends Controller
             Places::ensureCity(Places::ensureCountry($country), $city, $moment->slug);
         }
 
-        return response()->json($moment->load(['photos.comments', 'comments']), 201);
+        return response()->json($moment->load(['photos.comments', 'photos.reactions', 'comments']), 201);
     }
 
     public function update(Request $request, string $slug): JsonResponse
@@ -103,7 +103,7 @@ class MomentController extends Controller
 
         $moment->update($data);
 
-        return response()->json($moment->load(['photos.comments', 'comments']));
+        return response()->json($moment->load(['photos.comments', 'photos.reactions', 'comments']));
     }
 
     public function destroy(string $slug): JsonResponse

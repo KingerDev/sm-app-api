@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\NoteController;
 use App\Http\Controllers\Api\CommentController;
 use App\Http\Controllers\Api\PhotoCommentController;
 use App\Http\Controllers\Api\PhotoController;
+use App\Http\Controllers\Api\PhotoReactionController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\WishlistController;
@@ -59,6 +60,8 @@ Route::prefix('v1')->group(function () {
         Route::patch('/photos/{id}/pin', [PhotoController::class, 'togglePin']);
         Route::post('/photos/{id}/comments', [PhotoCommentController::class, 'store']);
         Route::delete('/photo-comments/{id}', [PhotoCommentController::class, 'destroy']);
+        Route::post('/photos/{id}/reaction', [PhotoReactionController::class, 'store']);
+        Route::delete('/photos/{id}/reaction', [PhotoReactionController::class, 'destroy']);
 
         // Rozhovor pod momentom a chvíľkou
         Route::post('/moments/{slug}/comments', [CommentController::class, 'storeForMoment']);

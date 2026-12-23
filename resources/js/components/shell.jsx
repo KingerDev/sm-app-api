@@ -30,6 +30,7 @@ export const Icons = {
     trash: ico(<><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13" /></>),
     share: ico(<><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="M8.2 10.8l7.6-4.6M8.2 13.2l7.6 4.6" /></>),
     download: ico(<><path d="M12 4v11M7 11l5 5 5-5" /><path d="M5 20h14" /></>),
+    react: ico(<><path d="M20.3 12.2a8.6 8.6 0 1 1-8.5-8.5" /><path d="M8.3 14.3a4.4 4.4 0 0 0 7 0" /><path d="M9 9.8v.6M14.4 9.8v.6M18.7 2.6v5.6M15.9 5.4h5.6" /></>),
     send: ico(<path d="M4 12l16-7-7 16-2.5-6.5z" />),
     loc: ico(<path d="M12 21s7-7.5 7-12a7 7 0 1 0-14 0c0 4.5 7 12 7 12z M12 9 m-2.5 0 a2.5 2.5 0 1 1 5 0 a2.5 2.5 0 1 1 -5 0" />),
     globe: ico(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>),

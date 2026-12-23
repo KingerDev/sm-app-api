@@ -383,6 +383,24 @@ textarea.field { resize: none; min-height: 90px; }
   margin: 6px auto 14px;
 }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Emoji, ktoré vyskočí po reakcii na fotku */
+.reaction-burst {
+  position: absolute; z-index: 7; width: 160px; height: 160px;
+  display: grid; place-items: center;
+  font-size: 104px; line-height: 1; pointer-events: none;
+  animation: reactionBurst 760ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@keyframes reactionBurst {
+  0% { opacity: 0; transform: scale(0.6); }
+  18% { opacity: 1; transform: scale(1.12); }
+  32%, 70% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reaction-burst { animation-name: reactionFade; }
+  @keyframes reactionFade { 0%, 100% { opacity: 0; } 20%, 70% { opacity: 1; } }
+}
 @keyframes slideUp {
   from { transform: translateY(40px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }

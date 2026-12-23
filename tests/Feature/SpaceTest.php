@@ -92,6 +92,8 @@ class SpaceTest extends TestCase
         $this->deleteJson("/api/v1/photos/{$nase['photoId']}")->assertNotFound();
         $this->patchJson("/api/v1/photos/{$nase['photoId']}/pin")->assertNotFound();
         $this->postJson("/api/v1/photos/{$nase['photoId']}/comments", ['text' => 'x'])->assertNotFound();
+        $this->postJson("/api/v1/photos/{$nase['photoId']}/reaction", ['emoji' => '❤️'])->assertNotFound();
+        $this->deleteJson("/api/v1/photos/{$nase['photoId']}/reaction")->assertNotFound();
         $this->postJson("/api/v1/moments/{$nase['slug']}/comments", ['text' => 'x'])->assertNotFound();
         $this->postJson("/api/v1/notes/{$nase['noteId']}/comments", ['text' => 'x'])->assertNotFound();
         $this->deleteJson("/api/v1/comments/{$nase['commentId']}")->assertNotFound();
