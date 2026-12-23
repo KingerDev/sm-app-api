@@ -40,7 +40,7 @@ class ExampleTest extends TestCase
             ->assertOk()
             ->assertHeader('Content-Type', 'application/json')
             ->assertJsonPath('applinks.details.0.appIDs', ['ABCDE12345.com.kingerdev.sm'])
-            ->assertJsonPath('applinks.details.0.components.0./', '/f/*');
+            ->assertJsonPath('applinks.details.0.components', [['/' => '/f/*'], ['/' => '/t/*']]);
 
         $this->get('/.well-known/assetlinks.json')
             ->assertOk()
@@ -61,6 +61,7 @@ class ExampleTest extends TestCase
     public function test_odkaz_z_nalepky_otvori_web(): void
     {
         $this->get('/f/123')->assertOk()->assertViewIs('app');
+        $this->get('/t/chvilka/123')->assertOk()->assertViewIs('app');
     }
 
     /** Bez nastaveného kontaktu stránka nesmie ukázať prázdny odkaz. */

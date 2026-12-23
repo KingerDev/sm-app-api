@@ -37,7 +37,7 @@ php artisan media:sync s3 --from-url=https://...   # prenos médií
   míľniky dní, odomknutia kapsúl) — tie majú `is_custom: false` a `id: null`.
 - **Pády natívnej appky** chodia na `POST /client-errors` a zapisujú sa do
   `storage/logs/client.log`.
-- **Odkazy z NFC nálepiek** (`/f/<id fotky>`) otvára natívna appka. Doménu k nej
+- **Odkazy z NFC nálepiek** (`/f/<id fotky>`, `/t/<druh>/<id>`) otvára natívna appka. Doménu k nej
   viažu dve cesty pod `/.well-known/` (`AppLinksController`, `config/app_links.php`)
   a musia ostať **pred SPA cestou**, inak vrátia HTML a telefón otvorí web.
   Odtlačok podpisu z Google Play ide do `.env` ako `ANDROID_CERT_SHA256`.

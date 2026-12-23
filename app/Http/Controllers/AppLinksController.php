@@ -19,7 +19,7 @@ class AppLinksController extends Controller
             'applinks' => [
                 'details' => [[
                     'appIDs' => [$ios['team_id'] . '.' . $ios['bundle_id']],
-                    'components' => [['/' => config('app_links.path')]],
+                    'components' => array_map(fn ($path) => ['/' => $path], config('app_links.paths')),
                 ]],
             ],
         ], options: JSON_UNESCAPED_SLASHES);

@@ -15,24 +15,50 @@ import Calendar from '../screens/Calendar';
 import CapsuleScreen from '../screens/Capsule';
 import Wrapped, { monthlySlidesFor } from '../screens/Wrapped';
 
+/**
+ * Kam mieri odkaz z NFC nálepky. Slová musia sedieť s `src/lib/tagLink.ts`
+ * v natívnej appke. Koláže a časopisy web nemá, tie otvoria len Domov.
+ */
+const overlayOfTag = (path, { moments, notes, capsules }) => {
+    const [, word, id] = path.match(/^\/(f|t\/[a-z]+)\/(\d+)\/?$/) ?? [];
+    const has = x => String(x.id) === id;
+
+    switch (word) {
+        case 'f': {
+            const m = moments.find(mm => (mm.photos ?? []).some(has));
+            return m && `moment:${m.slug}?photo=${id}&tag=1`;
+        }
+        case 't/moment': {
+            const m = moments.find(has);
+            return m && `moment:${m.slug}`;
+        }
+        case 't/chvilka': return notes.some(has) && `momentka:${id}`;
+        case 't/kapsula': {
+            const c = capsules.find(has);
+            return c && `capsule:${c.slug}`;
+        }
+        default: return null;
+    }
+};
+
 const TABS = ['home', 'bucket', 'gallery', 'map', 'stats'];
 
 export default function App() {
-    const { user, booting, ready, wrapped, moments } = useStore();
+    const { user, booting, ready, wrapped, moments, notes, capsules } = useStore();
     const [tab, setTab] = useState('home');
     const [overlay, setOverlay] = useState(null);
 
-    // Odkaz z NFC nálepky (/f/<id fotky>) v telefóne bez appky. Adresa sa hneď
-    // vráti na „/", inak by obnovenie stránky fotku otváralo stále dokola.
+    // Odkaz z NFC nálepky v telefóne bez appky. Adresa sa hneď vráti na „/",
+    // inak by ho obnovenie stránky otváralo stále dokola.
     useEffect(() => {
         if (!user || !ready) return;
-        const id = window.location.pathname.match(/^\/f\/(\d+)\/?$/)?.[1];
-        if (!id) return;
+        const path = window.location.pathname;
+        if (!/^\/[ft]\//.test(path)) return;
 
         window.history.replaceState(null, '', '/');
-        const m = moments.find(mm => (mm.photos ?? []).some(p => String(p.id) === id));
-        if (m) setOverlay(`moment:${m.slug}?photo=${id}&tag=1`);
-    }, [user, ready, moments]);
+        const target = overlayOfTag(path, { moments, notes, capsules });
+        if (target) setOverlay(target);
+    }, [user, ready, moments, notes, capsules]);
 
     if (booting || (user && !ready)) {
         return (
@@ -104,8 +130,8 @@ export default function App() {
         if (overlay === 'calendar') {
             return <Calendar onBack={close} navigate={navigate} />;
         }
-        if (overlay === 'capsule') {
-            return <CapsuleScreen onBack={close} />;
+        if (overlay === 'capsule' || overlay.startsWith('capsule:')) {
+            return <CapsuleScreen open={overlay.slice(8) || null} onBack={close} />;
         }
         if (overlay === 'wrapped') {
             return <Wrapped onExit={close} />;

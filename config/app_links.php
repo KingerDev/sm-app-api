@@ -3,16 +3,19 @@
 /*
  * Prepojenie domény s natívnou appkou.
  *
- * NFC nálepka na vytlačenej fotke obsahuje odkaz https://…/f/<id fotky>. Aby ho
+ * NFC nálepka obsahuje odkaz https://…/f/<id fotky> alebo /t/<druh>/<id>. Aby ho
  * telefón otvoril v appke a nie v prehliadači, musí doména potvrdiť, že k appke
  * patrí. Nie je to nič tajné — obe hodnoty server aj tak zverejňuje.
  */
 return [
     // Cesty, ktoré smie appka prevziať. Zvyšok domény ostáva webu.
-    'path' => '/f/*',
+    'paths' => ['/f/*', '/t/*'],
 
     'ios' => [
-        'team_id' => env('APPLE_TEAM_ID', '8979DY9DCV'),
+        // Tím, ktorým je appka naozaj podpísaná — každý projekt môže mať iný. Overíš
+        // ho v hotovom .ipa: codesign -d --entitlements - Payload/SM.app. Pri
+        // nesprávnom telefón nič nenahlási, len namiesto appky otvorí web.
+        'team_id' => 'KLC4S39JH8',
         'bundle_id' => 'com.kingerdev.sm',
     ],
 

@@ -26,10 +26,10 @@ const LockIcon = ({ size = 28, fill = 'var(--paper)' }) => (
     </svg>
 );
 
-export default function CapsuleScreen({ onBack }) {
+export default function CapsuleScreen({ open, onBack }) {
     const { capsules } = useStore();
     const [sheet, setSheet] = useState(null); // 'add'
-    const [detail, setDetail] = useState(null); // capsule slug
+    const [detail, setDetail] = useState(open ?? null); // capsule slug
 
     const enriched = capsules.map(c => ({
         ...c,
