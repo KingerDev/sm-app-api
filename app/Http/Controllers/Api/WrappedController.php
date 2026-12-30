@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Moment;
 use App\Models\Photo;
 use App\Support\CollageBuilder;
+use App\Support\Settings;
 use App\Support\WrappedBuilder;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class WrappedController extends Controller
@@ -76,6 +79,56 @@ class WrappedController extends Controller
             $calendar ? "náš rok {$start->year}" : 'náš rok',
             $calendar ? 'S+M Wrapped' : $start->format('j. n. Y').' – '.$end->format('j. n. Y'),
         );
+    }
+
+    /**
+     * Ručne zalomený časopis roka. Appka sa naň pýta na konci ročného Wrapped
+     * a keď nie je (`url` je null), ponúkne namiesto neho ten, čo skladá sama.
+     */
+    public function yearMagazine(int $year): JsonResponse
+    {
+        $path = Settings::get(self::magazineKey($year));
+
+        return response()->json([
+            'url' => $path ? Storage::disk(config('filesystems.media'))->url($path) : null,
+        ]);
+    }
+
+    /** Nahrá (alebo vymení) PDF časopisu. Partnerovi sa neohlasuje — má to byť prekvapenie. */
+    public function storeYearMagazine(Request $request, int $year): JsonResponse
+    {
+        // Strop je pod limitom na veľkosť požiadavky na serveri (100 MB).
+        $request->validate(['file' => 'required|file|mimetypes:application/pdf|max:81920']);
+
+        $disk = Storage::disk(config('filesystems.media'));
+        $key = self::magazineKey($year);
+        $old = Settings::get($key);
+
+        // Adresa sa nesmie dať uhádnuť: médiá sú na verejnej doméne a stráži ich len jej tvar.
+        // Príponu nemá zámerne — adresu s .pdf si Android pýta otvoriť v Disku a nič sa nestiahne.
+        $path = $disk->putFileAs('magazines', $request->file('file'), Str::uuid()->toString(), [
+            'ContentType' => 'application/pdf',
+            // Podľa tohto ho prehliadač na Androide rovno stiahne a dá mu ľudské meno.
+            'ContentDisposition' => 'attachment; filename="S+M '.$year.'.pdf"',
+        ]);
+
+        // Disk chybu len vráti. Tlačidlo by potom sťahovalo súbor, ktorý neexistuje.
+        if (! $path) {
+            throw new RuntimeException('Časopis sa nepodarilo uložiť.');
+        }
+
+        Settings::set($key, $path);
+
+        if ($old) {
+            $disk->delete($old);
+        }
+
+        return $this->yearMagazine($year)->setStatusCode(201);
+    }
+
+    private static function magazineKey(int $year): string
+    {
+        return 'year_magazine_'.$year;
     }
 
     private function render(array $paths, string $title, ?string $subtitle): JsonResponse

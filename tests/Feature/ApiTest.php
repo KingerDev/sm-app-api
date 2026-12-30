@@ -1209,4 +1209,38 @@ class ApiTest extends TestCase
             'title' => 'Veľa', 'pages' => [['id' => 'a', 'kind' => 'spread', 'photos' => range(1, 13)]],
         ])->assertUnprocessable()->assertJsonValidationErrors(['pages.0.photos']);
     }
+
+    public function test_year_magazine_can_be_uploaded_downloaded_and_replaced(): void
+    {
+        \Storage::fake('public');
+        $this->actingAs($this->actingUser());
+
+        $pdf = fn (string $text) => \Illuminate\Http\UploadedFile::fake()->createWithContent('rok.pdf', "%PDF-1.4\n{$text}\n%%EOF");
+        $send = fn ($file) => $this->post('/api/v1/wrapped/year/2026/magazine', ['file' => $file], ['Accept' => 'application/json']);
+
+        // Kým ho nikto nenahral, appka má vedieť, že nie je — nie dostať chybu.
+        $this->getJson('/api/v1/wrapped/year/2026/magazine')->assertOk()->assertExactJson(['url' => null]);
+
+        $first = $send($pdf('prvý'))->assertCreated()->json('url');
+        $this->assertMatchesRegularExpression('~/magazines/[0-9a-f-]{36}$~', $first);
+        $this->getJson('/api/v1/wrapped/year/2026/magazine')->assertOk()->assertJsonPath('url', $first);
+        $this->getJson('/api/v1/wrapped/year/2025/magazine')->assertOk()->assertJsonPath('url', null);
+
+        // Nová verzia nahradí starú aj na disku.
+        $second = $send($pdf('druhý'))->assertCreated()->json('url');
+        $this->assertNotSame($first, $second);
+        $files = \Storage::disk('public')->files('magazines');
+        $this->assertCount(1, $files);
+        $this->assertStringEndsWith(basename($files[0]), $second);
+
+        // Čo nie je PDF, časopis neprepíše.
+        $send(\Illuminate\Http\UploadedFile::fake()->image('a.jpg'))->assertUnprocessable()->assertJsonValidationErrors(['file']);
+        $this->getJson('/api/v1/wrapped/year/2026/magazine')->assertJsonPath('url', $second);
+    }
+
+    public function test_year_magazine_needs_login(): void
+    {
+        $this->getJson('/api/v1/wrapped/year/2026/magazine')->assertUnauthorized();
+        $this->postJson('/api/v1/wrapped/year/2026/magazine')->assertUnauthorized();
+    }
 }

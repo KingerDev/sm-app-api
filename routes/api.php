@@ -130,6 +130,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/wrapped', [WrappedController::class, 'index']);
         // Ročná koláž musí byť pred {wrappedId}, inak by ju pohltil ten parameter.
         Route::get('/wrapped/year/{year}/collage', [WrappedController::class, 'yearCollage'])->whereNumber('year');
+        // Časopis roka ako hotové PDF na stiahnutie z konca ročného Wrapped
+        Route::get('/wrapped/year/{year}/magazine', [WrappedController::class, 'yearMagazine'])->whereNumber('year');
+        Route::post('/wrapped/year/{year}/magazine', [WrappedController::class, 'storeYearMagazine'])->whereNumber('year');
         Route::get('/wrapped/{wrappedId}/collage', [WrappedController::class, 'collage']);
         Route::get('/wrapped/{wrappedId}', [WrappedController::class, 'show']);
     });

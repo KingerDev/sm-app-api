@@ -7,6 +7,7 @@ use App\Models\Note;
 use App\Models\Photo;
 use App\Models\Voice;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -153,6 +154,9 @@ class SyncMediaToDisk extends Command
                 $paths[] = $row->path;
             }
         });
+
+        // Časopisy roka nemajú tabuľku, cesta je v nastaveniach — a to v každom priestore.
+        array_push($paths, ...DB::table('settings')->where('key', 'like', 'year\_magazine\_%')->pluck('value'));
 
         return array_values(array_unique(array_filter($paths)));
     }

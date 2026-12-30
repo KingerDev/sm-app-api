@@ -65,6 +65,9 @@ class SpaceTest extends TestCase
         $this->postJson('/api/v1/magazines', [
             'title' => 'Náš časopis', 'pages' => [['id' => 'a', 'kind' => 'cover', 'title' => 'My']],
         ])->assertCreated();
+        $this->post('/api/v1/wrapped/year/2026/magazine', [
+            'file' => UploadedFile::fake()->createWithContent('rok.pdf', "%PDF-1.4\n%%EOF"),
+        ], ['Accept' => 'application/json'])->assertCreated();
 
         return compact('slug', 'momentId', 'photoId', 'noteId', 'eventId', 'commentId', 'voiceId');
     }
@@ -80,7 +83,8 @@ class SpaceTest extends TestCase
 
         $this->getJson('/api/v1/bucket')->assertOk()->assertDontSee('Naše plány');
         $this->getJson('/api/v1/events')->assertOk()->assertDontSee('výročie');
-        $this->getJson('/api/v1/settings')->assertOk()->assertJsonMissingPath('together_since');
+        $this->getJson('/api/v1/settings')->assertOk()->assertJsonMissingPath('together_since')->assertJsonMissingPath('year_magazine_2026');
+        $this->getJson('/api/v1/wrapped/year/2026/magazine')->assertOk()->assertJsonPath('url', null);
         $this->getJson('/api/v1/stats')->assertOk()
             ->assertJsonPath('photos', 0)->assertJsonPath('together_since', null);
     }
