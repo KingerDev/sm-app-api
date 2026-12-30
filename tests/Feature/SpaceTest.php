@@ -97,6 +97,10 @@ class SpaceTest extends TestCase
         $this->postJson("/api/v1/moments/{$nase['slug']}/comments", ['text' => 'x'])->assertNotFound();
         $this->postJson("/api/v1/notes/{$nase['noteId']}/comments", ['text' => 'x'])->assertNotFound();
         $this->deleteJson("/api/v1/comments/{$nase['commentId']}")->assertNotFound();
+        $this->postJson("/api/v1/moments/{$nase['slug']}/reaction", ['emoji' => '❤️'])->assertNotFound();
+        $this->deleteJson("/api/v1/moments/{$nase['slug']}/reaction")->assertNotFound();
+        $this->postJson("/api/v1/notes/{$nase['noteId']}/reaction", ['emoji' => '❤️'])->assertNotFound();
+        $this->deleteJson("/api/v1/notes/{$nase['noteId']}/reaction")->assertNotFound();
         $this->deleteJson("/api/v1/notes/{$nase['noteId']}")->assertNotFound();
         $this->postJson("/api/v1/notes/{$nase['noteId']}/restore")->assertNotFound();
         $this->patchJson("/api/v1/events/{$nase['eventId']}", ['title' => 'x', 'date' => '2027-01-05', 'kind' => 'plan'])

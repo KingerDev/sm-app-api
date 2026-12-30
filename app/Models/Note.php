@@ -59,6 +59,12 @@ class Note extends Model
         return $this->morphMany(Comment::class, 'commentable')->orderBy('id');
     }
 
+    /** Reakcie, najviac jedna od každého. */
+    public function reactions(): MorphMany
+    {
+        return $this->morphMany(Reaction::class, 'reactable')->orderBy('id');
+    }
+
     protected static function booted(): void
     {
         static::deleting(function (Note $note) {
@@ -66,8 +72,9 @@ class Note extends Model
             // len ako text a obrázok by bol nenávratne preč.
             if ($note->isForceDeleting()) {
                 \App\Support\Images::delete($note->photo_path, $note->photo_thumb_path);
-                // rozhovor ide preč až s chvíľkou natrvalo — po „vrátiť" má ostať
+                // rozhovor a reakcie idú preč až s chvíľkou natrvalo — po „vrátiť" majú ostať
                 $note->comments()->delete();
+                $note->reactions()->delete();
             }
         });
     }

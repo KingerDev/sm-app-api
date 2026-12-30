@@ -38,12 +38,19 @@ class Moment extends Model
         return $this->morphMany(Comment::class, 'commentable')->orderBy('id');
     }
 
+    /** Reakcie, najviac jedna od každého. */
+    public function reactions(): MorphMany
+    {
+        return $this->morphMany(Reaction::class, 'reactable')->orderBy('id');
+    }
+
     protected static function booted(): void
     {
         // so zmazaným momentom odídu aj jeho fotky (súbory + záznamy)
         static::deleting(function (Moment $moment) {
             $moment->photos->each->delete();
             $moment->comments()->delete();
+            $moment->reactions()->delete();
         });
     }
 }

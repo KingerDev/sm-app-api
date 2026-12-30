@@ -584,6 +584,55 @@ class ApiTest extends TestCase
         $this->postJson("/api/v1/notes/{$noteId}/restore")->assertOk()->assertJsonPath('comments.0.text', 'Aj mne');
     }
 
+    public function test_na_moment_a_chvilku_sa_da_reagovat(): void
+    {
+        \Illuminate\Support\Facades\Http::fake();
+
+        $m = User::factory()->create(['name' => 'M', 'username' => 'm']);
+        $s = User::factory()->create(['name' => 'S', 'username' => 's']);
+        \App\Models\PushToken::create(['user_id' => $s->id, 'token' => 'ExponentPushToken[sandrika]']);
+
+        $this->actingAs($m);
+        $slug = $this->postJson('/api/v1/moments', ['title' => 'Rím', 'place' => 'Rím, Taliansko', 'date_start' => '2027-03-10'])
+            ->assertJsonPath('reactions', [])->json('slug');
+        $noteId = $this->postJson('/api/v1/notes', ['text' => 'dnes bolo krásne'])
+            ->assertJsonPath('reactions', [])->json('id');
+        $kam = ["/api/v1/moments/{$slug}/reaction", "/api/v1/notes/{$noteId}/reaction"];
+
+        foreach ($kam as $url) {
+            // autor sa berie z prihlásenia a druhá reakcia tú prvú nahradí
+            $this->actingAs($m)->postJson($url, ['emoji' => '❤️', 'who' => 'S'])
+                ->assertOk()->assertExactJson([['who' => 'M', 'emoji' => '❤️']]);
+            $this->postJson($url, ['emoji' => '😂'])->assertExactJson([['who' => 'M', 'emoji' => '😂']]);
+            $this->actingAs($s)->postJson($url, ['emoji' => '🫶🏽'])->assertOk();
+
+            foreach (['', 'ahoj', '7', '❤️❤️'] as $zle) {
+                $this->postJson($url, ['emoji' => $zle])->assertUnprocessable();
+            }
+        }
+
+        // chodia s momentom aj s chvíľkou
+        $obaja = [['who' => 'M', 'emoji' => '😂'], ['who' => 'S', 'emoji' => '🫶🏽']];
+        $this->assertSame($obaja, $this->getJson("/api/v1/moments/{$slug}")->json('reactions'));
+        $this->assertSame($obaja, $this->getJson('/api/v1/moments')->json('0.reactions'));
+        $this->assertSame($obaja, $this->getJson('/api/v1/notes')->json('0.reactions'));
+
+        // zrušiť sa dá len vlastná, a opakované zrušenie nie je chyba
+        foreach ($kam as $url) {
+            $this->deleteJson($url)->assertExactJson([['who' => 'M', 'emoji' => '😂']]);
+            $this->deleteJson($url)->assertOk();
+        }
+
+        // reakcia druhému na telefón nepípne
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+
+        // so zmazaným momentom zmiznú; chvíľka sa dá vrátiť aj s nimi
+        $this->deleteJson("/api/v1/moments/{$slug}")->assertSuccessful();
+        $this->assertDatabaseCount('reactions', 1);
+        $this->deleteJson("/api/v1/notes/{$noteId}")->assertNoContent();
+        $this->postJson("/api/v1/notes/{$noteId}/restore")->assertOk()->assertJsonPath('reactions.0.emoji', '😂');
+    }
+
     public function test_push_failure_never_breaks_saving_and_dead_tokens_are_dropped(): void
     {
         $me = User::factory()->create(['name' => 'M', 'username' => 'm']);

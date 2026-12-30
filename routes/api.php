@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\CommentController;
 use App\Http\Controllers\Api\PhotoCommentController;
 use App\Http\Controllers\Api\PhotoController;
 use App\Http\Controllers\Api\PhotoReactionController;
+use App\Http\Controllers\Api\ReactionController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\WishlistController;
@@ -67,6 +68,12 @@ Route::prefix('v1')->group(function () {
         Route::post('/moments/{slug}/comments', [CommentController::class, 'storeForMoment']);
         Route::post('/notes/{id}/comments', [CommentController::class, 'storeForNote']);
         Route::delete('/comments/{id}', [CommentController::class, 'destroy']);
+
+        // Reakcie na moment a chvíľku
+        Route::post('/moments/{slug}/reaction', [ReactionController::class, 'storeForMoment']);
+        Route::delete('/moments/{slug}/reaction', [ReactionController::class, 'destroyForMoment']);
+        Route::post('/notes/{id}/reaction', [ReactionController::class, 'storeForNote'])->whereNumber('id');
+        Route::delete('/notes/{id}/reaction', [ReactionController::class, 'destroyForNote'])->whereNumber('id');
         // POST kvôli multipart uploadu výrezu (PHP nespracuje súbory v PATCH)
         Route::match(['patch', 'post'], '/photos/{id}/cover', [PhotoController::class, 'setCover']);
         Route::delete('/photos/{id}', [PhotoController::class, 'destroy']);

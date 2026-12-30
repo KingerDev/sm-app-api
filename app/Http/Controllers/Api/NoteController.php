@@ -15,7 +15,7 @@ class NoteController extends Controller
     public function index(): JsonResponse
     {
         return response()->json(
-            Note::with('comments')->orderByDesc('date')->orderByDesc('id')->get()
+            Note::with(['comments', 'reactions'])->orderByDesc('date')->orderByDesc('id')->get()
         );
     }
 
@@ -62,7 +62,7 @@ class NoteController extends Controller
 
         $note->save();
 
-        return response()->json($note->load('comments'), 201);
+        return response()->json($note->load(['comments', 'reactions']), 201);
     }
 
     public function update(Request $request, int $id): JsonResponse
@@ -114,7 +114,7 @@ class NoteController extends Controller
 
         $note->save();
 
-        return response()->json($note->load('comments'));
+        return response()->json($note->load(['comments', 'reactions']));
     }
 
     public function destroy(int $id): JsonResponse
@@ -132,7 +132,7 @@ class NoteController extends Controller
         $note = Note::withTrashed()->findOrFail($id);
         $note->restore();
 
-        return response()->json($note->fresh()->load('comments'));
+        return response()->json($note->fresh()->load(['comments', 'reactions']));
     }
 
     /** Založí krajinu/mesto na mape, ak chvíľka prišla s novým miestom. */

@@ -10,8 +10,8 @@ import { HEART, isDoubleTap, pickReaction, reactionOf } from '../lib/reactions';
  */
 export const COMMENT_MAX = 500;
 
-/** Farba mena autora — vlastné správy sú zelené celé a meno pri nich netreba. */
-const whoColor = (who) => (who === 'S' ? '#e8b4c8' : who === 'M' ? '#9fd6a8' : '#d8d2c2');
+/** Farba mena autora: Sandrika je zelená, Martin oranžový — rovnako ako v appke. */
+const whoColor = (who) => (who === 'S' ? '#9fd6a8' : who === 'M' ? '#f2b083' : '#efe0b8');
 
 export default function Lightbox({
     items, index, onClose, onTogglePin, onDelete, onSetCover,
