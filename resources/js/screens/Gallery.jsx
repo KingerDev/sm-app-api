@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { AppHeader, Icons, Photo, coverSrc } from '../components/shell';
 import { MONTHS_SHORT_SK, daysBetween, formatDateSk, parseDate, today } from '../lib/dates';
 import { momentPlaces } from '../lib/places';
+import { saidText } from '../lib/voice';
 
 const momentWord = (n) => n === 1 ? 'moment' : n < 5 ? 'momenty' : 'momentov';
 const noteWord = (n) => n === 1 ? 'chvíľka' : n < 5 ? 'chvíľky' : 'chvíľok';
@@ -108,7 +109,7 @@ export default function Gallery({ navigate }) {
                                                 <Photo url={it.note.photo_thumb_url} style={{ width: 76, height: 76, borderRadius: 10, flexShrink: 0 }} />
                                             )}
                                             <div className="col" style={{ gap: 6, minWidth: 0 }}>
-                                                <div style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--ink)' }}>{it.note.text}</div>
+                                                <div style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--ink)' }}>{saidText(it.note)}</div>
                                                 <div className="eyebrow" style={{ color: 'var(--green)' }}>
                                                     {it.note.date_short} · {it.note.who}{it.note.place ? ` · 📍 ${it.note.place_short || it.note.place}` : ''} · chvíľka
                                                 </div>
@@ -240,7 +241,7 @@ export default function Gallery({ navigate }) {
                                                         fontSize: 12.5, lineHeight: 1.35,
                                                         display: '-webkit-box', WebkitLineClamp: n.photo_thumb_url ? 2 : 4,
                                                         WebkitBoxOrient: 'vertical', overflow: 'hidden',
-                                                    }}>{n.text}</div>
+                                                    }}>{saidText(n)}</div>
                                                     <div className="eyebrow" style={{ textTransform: 'none', letterSpacing: 0, color: 'var(--green)' }}>
                                                         {n.date_short} · ✎ chvíľka
                                                     </div>

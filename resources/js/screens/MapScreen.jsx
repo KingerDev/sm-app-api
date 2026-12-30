@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { AppHeader, Icons, Photo, Sheet, coverSrc } from '../components/shell';
 import RealMap from '../components/RealMap';
+import { saidText } from '../lib/voice';
 
 const cityWord = (n) => n === 1 ? 'mesto' : n < 5 ? 'mestá' : 'miest';
 const destWord = (n) => n === 1 ? 'destinácia' : n < 5 ? 'destinácie' : 'destinácií';
@@ -473,7 +474,7 @@ function CountryDetail({ country, onClose, navigate }) {
                                         ? <Photo url={n.photo_thumb_url} style={{ width: 40, height: 40, borderRadius: 9, flexShrink: 0 }} />
                                         : <span style={{ color: 'var(--green)', fontSize: 14, lineHeight: '19px', flexShrink: 0 }}>✎</span>}
                                     <div className="col" style={{ gap: 3, minWidth: 0 }}>
-                                        <div style={{ fontSize: 13, lineHeight: 1.45 }}>{n.text}</div>
+                                        <div style={{ fontSize: 13, lineHeight: 1.45 }}>{saidText(n)}</div>
                                         <div className="eyebrow" style={{ color: 'var(--green)' }}>
                                             {n.date_short} · {n.who}{n.place_short ? ` · 📍 ${n.place_short}` : ''}
                                         </div>

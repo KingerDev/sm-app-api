@@ -8,6 +8,7 @@ import CoverPicker from '../components/CoverPicker';
 import { PlacePicker } from './MomentForm';
 import { daysUntil, durationSk, formatDateSk, formatDateShortSk, parseDate, today } from '../lib/dates';
 import { dalsieSk, loadSeen, spravySk, unreadTalk } from '../lib/photoTalk';
+import { saidText } from '../lib/voice';
 
 export default function Home({ navigate }) {
     const { stats, settings, moments, capsules, events, notes, user } = useStore();
@@ -98,7 +99,7 @@ export default function Home({ navigate }) {
                                     }} />
                                     <div className="col grow" style={{ gap: 2, minWidth: 0 }}>
                                         <div className="mono" style={{ fontSize: 10, color: 'var(--muted)' }}>{t.momentTitle}</div>
-                                        <div style={{ fontSize: 14, lineHeight: 1.4 }}>{t.comment.text}</div>
+                                        <div style={{ fontSize: 14, lineHeight: 1.4 }}>{saidText(t.comment)}</div>
                                         {t.count > 1 && (
                                             <div style={{ fontSize: 11.5, color: 'var(--green)', fontWeight: 500 }}>
                                                 a ešte {t.count - 1} {dalsieSk(t.count - 1)}
@@ -399,7 +400,7 @@ const QuickNote = ({ recent, navigate }) => {
                                 ? <Photo url={n.photo_thumb_url} style={{ width: 40, height: 40, borderRadius: 9, flexShrink: 0 }} />
                                 : <span style={{ color: 'var(--green)', fontSize: 14, lineHeight: '19px', flexShrink: 0 }}>✎</span>}
                             <div className="col" style={{ gap: 3, minWidth: 0 }}>
-                                <div style={{ fontSize: 13, lineHeight: 1.45 }}>{n.text}</div>
+                                <div style={{ fontSize: 13, lineHeight: 1.45 }}>{saidText(n)}</div>
                                 <div className="eyebrow" style={{ color: 'var(--green)' }}>
                                     {n.date_short} · {n.who}{n.place ? ` · 📍 ${n.place_short || n.place}` : ''}
                                 </div>
