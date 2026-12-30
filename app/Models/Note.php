@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToSpace;
+use App\Models\Concerns\HasVoice;
 use App\Support\SkDate;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
 class Note extends Model
 {
     use BelongsToSpace;
-
+    use HasVoice;
     use SoftDeletes;
 
     protected $fillable = [
@@ -73,7 +74,8 @@ class Note extends Model
             if ($note->isForceDeleting()) {
                 \App\Support\Images::delete($note->photo_path, $note->photo_thumb_path);
                 // rozhovor a reakcie idú preč až s chvíľkou natrvalo — po „vrátiť" majú ostať
-                $note->comments()->delete();
+                // po jednej, aby s nimi odišli aj súbory hlasoviek
+                $note->comments->each->delete();
                 $note->reactions()->delete();
             }
         });

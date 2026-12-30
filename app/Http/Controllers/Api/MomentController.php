@@ -13,6 +13,9 @@ use Illuminate\Support\Str;
 
 class MomentController extends Controller
 {
+    /** Čo chodí s každým momentom — appka z toho kreslí celý detail. */
+    private const WITH = ['photos.comments', 'photos.reactions', 'comments', 'reactions', 'voices'];
+
     private const PLACES_RULES = [
         'places'           => 'nullable|array|min:1|max:10',
         'places.*.label'   => 'required|string|max:120',
@@ -24,14 +27,14 @@ class MomentController extends Controller
     public function index(): JsonResponse
     {
         return response()->json(
-            Moment::with(['photos.comments', 'photos.reactions', 'comments', 'reactions'])->orderByDesc('date_start')->get()
+            Moment::with(self::WITH)->orderByDesc('date_start')->get()
         );
     }
 
     public function show(string $slug): JsonResponse
     {
         return response()->json(
-            Moment::with(['photos.comments', 'photos.reactions', 'comments', 'reactions'])->where('slug', $slug)->firstOrFail()
+            Moment::with(self::WITH)->where('slug', $slug)->firstOrFail()
         );
     }
 
@@ -60,7 +63,7 @@ class MomentController extends Controller
             Places::ensureCity(Places::ensureCountry($country), $city, $moment->slug);
         }
 
-        return response()->json($moment->load(['photos.comments', 'photos.reactions', 'comments', 'reactions']), 201);
+        return response()->json($moment->load(self::WITH), 201);
     }
 
     public function update(Request $request, string $slug): JsonResponse
@@ -103,7 +106,7 @@ class MomentController extends Controller
 
         $moment->update($data);
 
-        return response()->json($moment->load(['photos.comments', 'photos.reactions', 'comments', 'reactions']));
+        return response()->json($moment->load(self::WITH));
     }
 
     public function destroy(string $slug): JsonResponse

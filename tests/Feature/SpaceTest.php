@@ -53,6 +53,10 @@ class SpaceTest extends TestCase
         $commentId = $this->postJson("/api/v1/moments/{$slug}/comments", ['text' => 'naša odpoveď'])->json('id');
         $noteId = $this->postJson('/api/v1/notes', ['text' => 'naša chvíľka', 'date' => '2026-06-02'])
             ->assertSuccessful()->json('id');
+        $voiceId = $this->post("/api/v1/moments/{$slug}/voices", [
+            'audio' => new UploadedFile(base_path('tests/fixtures/hlas-iphone.m4a'), 'h.m4a', 'audio/mp4', null, true),
+            'audio_duration' => 1,
+        ], ['Accept' => 'application/json'])->assertCreated()->json('id');
         $this->patchJson('/api/v1/settings', ['key' => 'together_since', 'value' => '2024-12-01'])->assertOk();
         $this->postJson('/api/v1/bucket/categories', ['name' => 'Naše plány', 'icon' => '♡'])->assertSuccessful();
         $eventId = $this->postJson('/api/v1/events', [
@@ -62,7 +66,7 @@ class SpaceTest extends TestCase
             'title' => 'Náš časopis', 'pages' => [['id' => 'a', 'kind' => 'cover', 'title' => 'My']],
         ])->assertCreated();
 
-        return compact('slug', 'momentId', 'photoId', 'noteId', 'eventId', 'commentId');
+        return compact('slug', 'momentId', 'photoId', 'noteId', 'eventId', 'commentId', 'voiceId');
     }
 
     public function test_cudzi_ucet_nevidi_nic_z_nasho(): void
@@ -97,6 +101,8 @@ class SpaceTest extends TestCase
         $this->postJson("/api/v1/moments/{$nase['slug']}/comments", ['text' => 'x'])->assertNotFound();
         $this->postJson("/api/v1/notes/{$nase['noteId']}/comments", ['text' => 'x'])->assertNotFound();
         $this->deleteJson("/api/v1/comments/{$nase['commentId']}")->assertNotFound();
+        $this->deleteJson("/api/v1/voices/{$nase['voiceId']}")->assertNotFound();
+        $this->post("/api/v1/moments/{$nase['slug']}/voices", [], ['Accept' => 'application/json'])->assertNotFound();
         $this->postJson("/api/v1/moments/{$nase['slug']}/reaction", ['emoji' => '❤️'])->assertNotFound();
         $this->deleteJson("/api/v1/moments/{$nase['slug']}/reaction")->assertNotFound();
         $this->postJson("/api/v1/notes/{$nase['noteId']}/reaction", ['emoji' => '❤️'])->assertNotFound();
@@ -114,7 +120,7 @@ class SpaceTest extends TestCase
         ], ['Accept' => 'application/json'])->assertNotFound();
 
         $this->actingAs($this->my);
-        $this->getJson("/api/v1/moments/{$nase['slug']}")->assertOk()->assertJsonCount(1, 'photos');
+        $this->getJson("/api/v1/moments/{$nase['slug']}")->assertOk()->assertJsonCount(1, 'photos')->assertJsonCount(1, 'voices');
         $this->getJson('/api/v1/notes')->assertOk()->assertJsonCount(1);
     }
 

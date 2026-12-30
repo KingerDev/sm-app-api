@@ -3,6 +3,8 @@ import { cloneElement, useCallback, useEffect, useRef, useState } from 'react';
 import { Icons } from './shell';
 import { ReactionBar, ReactionBurst, ReactionPicker } from './Reactions';
 import { HEART, isDoubleTap, pickReaction, reactionOf } from '../lib/reactions';
+import { saidText } from '../lib/voice';
+import Voice from './Voice';
 
 /**
  * Koľko sa zmestí do jednej správy. Rovnaké číslo má server vo validácii aj
@@ -81,7 +83,7 @@ export default function Lightbox({
 
     const removeComment = (c) => {
         if (!onDeleteComment || c.who !== me) return;
-        if (!confirm(`Vymazať správu „${c.text}"?`)) return;
+        if (!confirm(`Vymazať správu „${saidText(c)}"?`)) return;
         onDeleteComment(photo, c.id);
     };
 
@@ -253,7 +255,7 @@ export default function Lightbox({
                     background: 'none', font: 'inherit', fontSize: 14, lineHeight: 1.5, color: 'var(--paper)',
                 }}>
                     <span style={{ fontWeight: 600, color: whoColor(last.who) }}>{last.who}: </span>
-                    {last.text}
+                    {saidText(last)}
                     {comments.length > 1 && (
                         <span className="mono" style={{ display: 'block', marginTop: 4, fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>
                             celý rozhovor ({comments.length})
@@ -294,7 +296,11 @@ export default function Lightbox({
                                         {!mine && (
                                             <span style={{ fontWeight: 600, fontSize: 11.5, color: whoColor(c.who) }}>{c.who}</span>
                                         )}
-                                        <span style={{ fontSize: 14.5, lineHeight: 1.4, color: 'var(--paper)' }}>{c.text}</span>
+                                        {c.voice && (
+                                            <Voice voice={c.voice} ink={mine ? 'var(--paper)' : whoColor(c.who)}
+                                                on={mine ? 'var(--green)' : 'var(--ink)'} style={{ width: 230 }} />
+                                        )}
+                                        {c.text && <span style={{ fontSize: 14.5, lineHeight: 1.4, color: 'var(--paper)' }}>{c.text}</span>}
                                         {c.when && (
                                             <span className="mono" style={{ fontSize: 10, color: 'rgba(250,250,247,0.5)' }}>{c.when}</span>
                                         )}

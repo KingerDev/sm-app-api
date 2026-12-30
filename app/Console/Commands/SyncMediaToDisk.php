@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Capsule;
 use App\Models\Note;
 use App\Models\Photo;
+use App\Models\Voice;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
@@ -144,6 +145,12 @@ class SyncMediaToDisk extends Command
         Capsule::query()->select(['audio_path'])->chunk(500, function ($rows) use (&$paths) {
             foreach ($rows as $row) {
                 $paths[] = $row->audio_path;
+            }
+        });
+
+        Voice::query()->select(['path'])->chunk(500, function ($rows) use (&$paths) {
+            foreach ($rows as $row) {
+                $paths[] = $row->path;
             }
         });
 

@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { Icons, Photo, Sheet, coverSrc, photoUrl } from '../components/shell';
 import Lightbox from '../components/Lightbox';
 import { ReactionBadge } from '../components/Reactions';
+import Voice from '../components/Voice';
 import { lastCommentId, markSeen } from '../lib/photoTalk';
 import { withReaction } from '../lib/reactions';
 import PhotoEditor from '../components/PhotoEditor';
@@ -261,6 +262,14 @@ export default function MomentDetail({ slug, photo: photoParam, tag, onBack, nav
                             </div>
                         </div>
                     )}
+
+                    {/* Hlasovky — nahrávajú sa v natívnej appke, tu sa dajú vypočuť */}
+                    {m.voices?.map((v) => (
+                        <div key={v.id} className="card" style={{ marginTop: 12, padding: '10px 14px 10px 10px' }}>
+                            <Voice voice={v} ink={v.who === 'M' ? 'var(--accent)' : 'var(--green)'} />
+                            <div className="mono" style={{ paddingLeft: 46, fontSize: 10, color: 'var(--muted)' }}>{v.who} · {v.when}</div>
+                        </div>
+                    ))}
 
                     {error && (
                         <div style={{ marginTop: 14, fontSize: 12.5, color: 'var(--accent)', textAlign: 'center' }}>{error}</div>

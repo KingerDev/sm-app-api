@@ -584,6 +584,127 @@ class ApiTest extends TestCase
         $this->postJson("/api/v1/notes/{$noteId}/restore")->assertOk()->assertJsonPath('comments.0.text', 'Aj mne');
     }
 
+    /**
+     * Skutočná nahrávka, nie `fake()` — ten hlási typ, aký mu povieme. iPhone
+     * a Android robia tú istú .m4a, ale server v nej vidí dva rôzne typy.
+     */
+    private function nahravka(string $telefon): UploadedFile
+    {
+        return new UploadedFile(base_path("tests/fixtures/hlas-{$telefon}.m4a"), 'hlasovka.m4a', 'audio/mp4', null, true);
+    }
+
+    public function test_hlasovka_ide_k_chvilke_k_momentu_aj_do_rozhovoru(): void
+    {
+        \Illuminate\Support\Facades\Http::fake(['exp.host/*' => \Illuminate\Support\Facades\Http::response(['data' => []])]);
+        Storage::fake('public');
+        config(['filesystems.media' => 'public']);
+        $disk = Storage::disk('public');
+
+        $m = User::factory()->create(['name' => 'M', 'username' => 'm']);
+        $s = User::factory()->create(['name' => 'S', 'username' => 's']);
+        \App\Models\PushToken::create(['user_id' => $s->id, 'token' => 'ExponentPushToken[sandrika]']);
+        $json = ['Accept' => 'application/json'];
+
+        // Chvíľka len z hlasu: text chýba, ale appka staršia než hlasovky čaká reťazec.
+        $this->actingAs($m);
+        $this->postJson('/api/v1/notes', ['text' => ''])->assertUnprocessable();
+        $note = $this->post('/api/v1/notes', [
+            'text' => '', 'audio' => $this->nahravka('iphone'), 'audio_duration' => 12, 'audio_peaks' => '0,40,130',
+        ], $json)->assertCreated()
+            ->assertJsonPath('text', '')
+            ->assertJsonPath('voice.who', 'M')
+            ->assertJsonPath('voice.duration', 12)
+            ->assertJsonPath('voice.peaks', [0, 40, 100])
+            ->assertJsonMissingPath('voice.path')
+            ->json();
+        $this->assertStringEndsWith('.m4a', $note['voice']['url']);
+        $this->assertSame($note['voice']['url'], $this->getJson('/api/v1/notes')->json('0.voice.url'));
+
+        // Moment ich môže mať viac; dĺžku musí telefón povedať a obrázok nie je zvuk.
+        $slug = $this->postJson('/api/v1/moments', ['title' => 'Rím', 'place' => 'Rím, Taliansko', 'date_start' => '2027-03-10'])
+            ->assertJsonPath('voices', [])->json('slug');
+        $this->postJson("/api/v1/moments/{$slug}/voices", [])->assertUnprocessable();
+        $this->post("/api/v1/moments/{$slug}/voices", ['audio' => $this->nahravka('android')], $json)->assertUnprocessable();
+        $this->post("/api/v1/moments/{$slug}/voices", [
+            'audio' => UploadedFile::fake()->image('a.jpg'), 'audio_duration' => 3,
+        ], $json)->assertUnprocessable();
+        $moja = $this->post("/api/v1/moments/{$slug}/voices", ['audio' => $this->nahravka('android'), 'audio_duration' => 3], $json)
+            ->assertCreated()->assertJsonPath('peaks', null)->json();
+        $this->assertStringEndsWith('.m4a', $moja['url']);
+
+        // Pridanie sa neohlasuje, odpoveď v rozhovore áno — a povie, že je to hlas.
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+        $this->post("/api/v1/moments/{$slug}/comments", ['audio' => $this->nahravka('iphone'), 'audio_duration' => 67], $json)
+            ->assertCreated()->assertJsonPath('text', '')->assertJsonPath('voice.duration', 67);
+        $sent = collect(\Illuminate\Support\Facades\Http::recorded())->map(fn ($pair) => $pair[0]->data()[0]);
+        $this->assertSame('🎙 hlasovka 1:07', $sent[0]['body']);
+
+        $photoId = $this->post('/api/v1/photos', [
+            'type' => 'moment', 'id' => \App\Models\Moment::value('id'), 'files' => [UploadedFile::fake()->image('a.jpg', 800, 600)],
+        ], $json)->assertCreated()->json('0.id');
+        $this->post("/api/v1/photos/{$photoId}/comments", ['audio' => $this->nahravka('android'), 'audio_duration' => 5], $json)
+            ->assertCreated()->assertJsonPath('voice.duration', 5);
+        $this->postJson("/api/v1/photos/{$photoId}/comments", ['text' => ' '])->assertUnprocessable();
+
+        $moment = $this->getJson('/api/v1/moments')->json('0');
+        $this->assertSame([3], array_column($moment['voices'], 'duration'));
+        $this->assertSame(67, $moment['comments'][0]['voice']['duration']);
+        $this->assertSame(5, $moment['photos'][0]['comments'][0]['voice']['duration']);
+
+        // Zmazať sa dá len vlastná a cez túto adresu len tá pri momente.
+        $this->actingAs($s)->deleteJson("/api/v1/voices/{$moja['id']}")->assertForbidden();
+        $this->actingAs($m)->deleteJson("/api/v1/voices/{$moment['comments'][0]['voice']['id']}")->assertNotFound();
+        $this->deleteJson("/api/v1/voices/{$moja['id']}")->assertNoContent();
+        $this->assertCount(3, $disk->allFiles('audio/voices'));
+
+        // S momentom odídu hlasovky zo všetkých jeho rozhovorov, aj zo súborov.
+        $this->deleteJson("/api/v1/moments/{$slug}")->assertNoContent();
+        $this->assertCount(1, $disk->allFiles('audio/voices'));
+        $this->assertDatabaseCount('voices', 1);
+    }
+
+    public function test_hlasovka_sa_da_v_chvilke_vymenit_odobrat_a_vrati_sa_s_nou(): void
+    {
+        Storage::fake('public');
+        config(['filesystems.media' => 'public']);
+        $disk = Storage::disk('public');
+        $json = ['Accept' => 'application/json'];
+
+        $this->actingAs(User::factory()->create(['name' => 'S', 'username' => 's']));
+        $id = $this->post('/api/v1/notes', ['audio' => $this->nahravka('iphone'), 'audio_duration' => 4], $json)->json('id');
+
+        // Úprava, ktorá o hlasovke nevie (web, staršia appka), ju nechá tak.
+        $this->patchJson("/api/v1/notes/{$id}", ['text' => ''])->assertOk()->assertJsonPath('voice.duration', 4);
+
+        $this->post("/api/v1/notes/{$id}", ['audio' => $this->nahravka('android'), 'audio_duration' => 9], $json)
+            ->assertOk()->assertJsonPath('voice.duration', 9);
+        $this->assertCount(1, $disk->allFiles('audio/voices'));
+
+        $this->deleteJson("/api/v1/notes/{$id}")->assertNoContent();
+        $this->postJson("/api/v1/notes/{$id}/restore")->assertOk()->assertJsonPath('voice.duration', 9);
+
+        // Bez hlasu aj bez textu by z chvíľky nič neostalo.
+        $this->patchJson("/api/v1/notes/{$id}", ['text' => '', 'remove_audio' => true])->assertUnprocessable();
+        $this->patchJson("/api/v1/notes/{$id}", ['text' => 'radšej napíšem', 'remove_audio' => true])
+            ->assertOk()->assertJsonPath('voice', null);
+        $this->assertSame([], $disk->allFiles('audio/voices'));
+    }
+
+    public function test_hlasovka_ktora_sa_neulozila_nenecha_prazdnu_spravu(): void
+    {
+        config(['filesystems.media' => 'public']);
+        $m = User::factory()->create(['name' => 'M', 'username' => 'm']);
+        $id = $this->actingAs($m)->postJson('/api/v1/notes', ['text' => 'ahoj'])->json('id');
+
+        Storage::shouldReceive('disk')->andReturnSelf();
+        Storage::shouldReceive('put')->andReturn(false);
+        $this->post("/api/v1/notes/{$id}/comments", ['audio' => $this->nahravka('iphone'), 'audio_duration' => 4], ['Accept' => 'application/json'])
+            ->assertStatus(500);
+
+        $this->assertDatabaseCount('comments', 0);
+        $this->assertDatabaseCount('voices', 0);
+    }
+
     public function test_na_moment_a_chvilku_sa_da_reagovat(): void
     {
         \Illuminate\Support\Facades\Http::fake();

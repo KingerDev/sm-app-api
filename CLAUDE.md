@@ -43,6 +43,13 @@ php artisan media:sync s3 --from-url=https://...   # prenos médií
   ktorú siaha `/moments`, musí byť na serveri **skôr** než kód, ktorý ju číta.
 - **Reakcie na momenty a chvíľky** (`reactions`, polymorfné) fungujú rovnako a platí
   pre ne to isté: číta ich `/moments` aj `/notes`. Zobrazuje ich len natívna appka.
+- **Hlasovky** (`voices`, polymorfné): chvíľka a správa v rozhovore majú najviac jednu
+  (`HasVoice`), moment viac. Prijíma ich `App\Support\Voices` — tá istá `.m4a` je z iPhonu
+  `audio/x-m4a` a z Androidu `video/mp4`, preto je v povolených typoch aj video. Dĺžku a vlnu
+  meria telefón, server zvuk neotvára. Číta ich `/moments` aj `/notes`, takže aj táto tabuľka
+  musí byť na serveri skôr než kód. Chvíľka ani správa len z hlasu nemá text (`text` je `''`,
+  nikdy `null` — staršia appka čaká reťazec). Súbor maže model, preto rozhovory maž po jednej
+  (`->each->delete()`), nie hromadným dopytom.
 - **Odkazy z NFC nálepiek** (`/f/<id fotky>`, `/t/<druh>/<id>`) otvára natívna appka. Doménu k nej
   viažu dve cesty pod `/.well-known/` (`AppLinksController`, `config/app_links.php`)
   a musia ostať **pred SPA cestou**, inak vrátia HTML a telefón otvorí web.

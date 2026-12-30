@@ -50,7 +50,7 @@ class CapsuleController extends Controller
         }
 
         if ($request->hasFile('audio')) {
-            $data['audio_path'] = $request->file('audio')->store('audio/capsules', 'public');
+            $data['audio_path'] = $request->file('audio')->store('audio/capsules', config('filesystems.media'));
         }
         unset($data['audio']);
 

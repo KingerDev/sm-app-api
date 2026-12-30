@@ -93,6 +93,8 @@ class Photo extends Model
     {
         // s DB záznamom odídu z disku aj súbory
         static::deleting(function (Photo $photo) {
+            // Riadky by zmazala aj databáza, ale súbory hlasoviek by ostali.
+            $photo->comments->each->delete();
             \App\Support\Images::delete(
                 $photo->path, $photo->thumb_path,
                 $photo->cover_path, $photo->cover_thumb_path,

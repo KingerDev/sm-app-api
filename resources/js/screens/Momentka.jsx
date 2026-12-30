@@ -4,6 +4,7 @@ import { api, ApiError } from '../api';
 import { useStore } from '../store';
 import { Icons, Photo } from '../components/shell';
 import CoverPicker from '../components/CoverPicker';
+import Voice from '../components/Voice';
 import { PlacePicker } from './MomentForm';
 import { formatDateShortSk, toInputDate } from '../lib/dates';
 
@@ -77,7 +78,8 @@ export default function Momentka({ id, onBack }) {
         setRemovePhoto(true);
     };
 
-    const canSave = text.trim().length > 0 && !busy;
+    // Chvíľka s hlasovkou text nepotrebuje.
+    const canSave = (text.trim().length > 0 || !!note?.voice) && !busy;
 
     const save = async () => {
         if (!canSave) return;
@@ -177,7 +179,10 @@ export default function Momentka({ id, onBack }) {
 
                 {/* Text */}
                 <div className="eyebrow" style={{ marginBottom: 10 }}>čo sa stalo</div>
-                <textarea value={text} onChange={e => setText(e.target.value)} autoFocus rows={3}
+                {note?.voice && (
+                    <Voice voice={note.voice} ink={note.voice.who === 'M' ? 'var(--accent)' : 'var(--green)'} style={{ marginBottom: 12 }} />
+                )}
+                <textarea value={text} onChange={e => setText(e.target.value)} autoFocus={!note?.voice} rows={3}
                     placeholder="napr. zmokli sme cestou z obchodu…"
                     style={{ ...mkInput, resize: 'none', lineHeight: 1.5, marginBottom: 18 }} />
 

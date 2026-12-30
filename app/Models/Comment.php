@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToSpace;
+use App\Models\Concerns\HasVoice;
 use App\Models\Concerns\HasWhenLabel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -14,11 +15,15 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 class Comment extends Model
 {
     use BelongsToSpace;
+    use HasVoice;
     use HasWhenLabel;
 
     protected $fillable = ['who', 'text'];
 
     protected $appends = ['when'];
+
+    // Hlasovka chodí so správou vždy — bez nej by bola prázdna bublina.
+    protected $with = ['voice'];
 
     protected $hidden = ['commentable_type', 'commentable_id', 'space_id'];
 

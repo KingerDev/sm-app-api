@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Photo;
 use App\Models\PhotoComment;
+use App\Support\Voices;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Rozhovor pod fotkou.
@@ -21,17 +23,24 @@ class PhotoCommentController extends Controller
         $data = $request->validate([
             // Dosť na odsek, málo na esej. Prvá správa vlákna slúži aj ako
             // popisok fotky v koláži, kde sa aj tak oreže na jeden riadok.
-            'text' => 'required|string|max:500',
+            'text' => 'nullable|required_without:audio|string|max:500',
+            ...Voices::rules(),
         ]);
 
         $photo = Photo::findOrFail($id);
 
-        $comment = $photo->comments()->create([
-            'who'  => $request->user()->name,
-            'text' => trim($data['text']),
-        ]);
+        // Spolu: keby sa zvuk neuložil, ostala by v rozhovore prázdna bublina.
+        $comment = DB::transaction(function () use ($photo, $request, $data) {
+            $comment = $photo->comments()->create([
+                'who'  => $request->user()->name,
+                'text' => trim($data['text'] ?? ''),
+            ]);
+            Voices::attach($comment->voice(), $request);
 
-        return response()->json($comment, 201);
+            return $comment;
+        });
+
+        return response()->json($comment->load('voice'), 201);
     }
 
     public function destroy(Request $request, int $id): JsonResponse

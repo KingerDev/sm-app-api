@@ -6,23 +6,28 @@ use App\Http\Controllers\Controller;
 use App\Models\Note;
 use App\Support\Images;
 use App\Support\Places;
+use App\Support\Voices;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /** Momentky („chvíľky") — mikro-poznámky z bežných dní. */
 class NoteController extends Controller
 {
+    private const WITH = ['comments', 'reactions', 'voice'];
+
     public function index(): JsonResponse
     {
         return response()->json(
-            Note::with(['comments', 'reactions'])->orderByDesc('date')->orderByDesc('id')->get()
+            Note::with(self::WITH)->orderByDesc('date')->orderByDesc('id')->get()
         );
     }
 
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'text'        => 'required|string|max:2000',
+            // hlasovka hovorí za seba, text k nej netreba
+            'text'        => 'nullable|required_without:audio|string|max:2000',
             'who'         => 'nullable|in:S,M,spolu',
             'place'       => 'nullable|string|max:120',
             'place_short' => 'nullable|string|max:60',
@@ -33,13 +38,14 @@ class NoteController extends Controller
             'video'       => 'nullable|file|mimetypes:video/mp4,video/quicktime,video/x-m4v|max:204800',
             'poster'      => 'nullable|file|image|max:40960',
             'full'        => 'nullable|boolean',
+            ...Voices::rules(),
         ]);
 
         // Prepojenie na mapu — založí krajinu/mesto ako pri momentoch
         $this->ensurePlace($data);
 
         $note = new Note([
-            'text'        => $data['text'],
+            'text'        => $data['text'] ?? '',
             'who'         => $data['who'] ?? 'spolu',
             'place'       => $data['place'] ?? null,
             'place_short' => $data['place_short'] ?? null,
@@ -60,15 +66,23 @@ class NoteController extends Controller
             $note->kind = 'photo';
         }
 
-        $note->save();
+        DB::transaction(function () use ($note, $request) {
+            $note->save();
+            Voices::attach($note->voice(), $request);
+        });
 
-        return response()->json($note->load(['comments', 'reactions']), 201);
+        return response()->json($note->load(self::WITH), 201);
     }
 
     public function update(Request $request, int $id): JsonResponse
     {
+        $note = Note::findOrFail($id);
+
+        // Bez textu môže ostať len chvíľka, ktorá má čo povedať hlasom.
+        $spoken = $request->hasFile('audio') || ($note->voice && ! $request->boolean('remove_audio'));
+
         $data = $request->validate([
-            'text'        => 'required|string|max:2000',
+            'text'        => ($spoken ? 'nullable' : 'required').'|string|max:2000',
             'who'         => 'nullable|in:S,M,spolu',
             'place'       => 'nullable|string|max:120',
             'place_short' => 'nullable|string|max:60',
@@ -80,13 +94,14 @@ class NoteController extends Controller
             'poster'      => 'nullable|file|image|max:40960',
             'full'        => 'nullable|boolean',
             'remove_photo' => 'nullable|boolean',
+            'remove_audio' => 'nullable|boolean',
+            ...Voices::rules(),
         ]);
 
         $this->ensurePlace($data);
 
-        $note = Note::findOrFail($id);
         $note->fill([
-            'text'        => $data['text'],
+            'text'        => $data['text'] ?? '',
             'who'         => $data['who'] ?? $note->who,
             'place'       => $data['place'] ?? null,
             'place_short' => $data['place_short'] ?? null,
@@ -112,9 +127,18 @@ class NoteController extends Controller
             $note->kind = 'photo';
         }
 
-        $note->save();
+        DB::transaction(function () use ($note, $request) {
+            $note->save();
 
-        return response()->json($note->load(['comments', 'reactions']));
+            if ($request->hasFile('audio') || $request->boolean('remove_audio')) {
+                $old = $note->voice;
+                // Najprv nová: keby sa neuložila, stará aj so súborom ostane.
+                Voices::attach($note->voice(), $request);
+                $old?->delete();
+            }
+        });
+
+        return response()->json($note->load(self::WITH));
     }
 
     public function destroy(int $id): JsonResponse
@@ -132,7 +156,7 @@ class NoteController extends Controller
         $note = Note::withTrashed()->findOrFail($id);
         $note->restore();
 
-        return response()->json($note->fresh()->load(['comments', 'reactions']));
+        return response()->json($note->fresh()->load(self::WITH));
     }
 
     /** Založí krajinu/mesto na mape, ak chvíľka prišla s novým miestom. */

@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\WishlistController;
 use App\Http\Controllers\Api\CollageController;
+use App\Http\Controllers\Api\VoiceController;
 use App\Http\Controllers\Api\WrappedController;
 use Illuminate\Support\Facades\Route;
 
@@ -68,6 +69,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/moments/{slug}/comments', [CommentController::class, 'storeForMoment']);
         Route::post('/notes/{id}/comments', [CommentController::class, 'storeForNote']);
         Route::delete('/comments/{id}', [CommentController::class, 'destroy']);
+
+        // Hlasovky pri momente
+        Route::post('/moments/{slug}/voices', [VoiceController::class, 'storeForMoment']);
+        Route::delete('/voices/{id}', [VoiceController::class, 'destroy'])->whereNumber('id');
 
         // Reakcie na moment a chvíľku
         Route::post('/moments/{slug}/reaction', [ReactionController::class, 'storeForMoment']);

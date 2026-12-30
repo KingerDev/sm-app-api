@@ -7,9 +7,11 @@ use App\Models\Comment;
 use App\Models\Moment;
 use App\Models\Note;
 use App\Support\Push;
+use App\Support\Voices;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -51,25 +53,31 @@ class CommentController extends Controller
     private function store(Request $request, Model $parent, string $about, string $target): JsonResponse
     {
         $data = $request->validate([
-            'text' => 'required|string|max:500',
+            'text' => 'nullable|required_without:audio|string|max:500',
+            ...Voices::rules(),
         ]);
 
         $me = $request->user();
 
-        $comment = $parent->comments()->create([
-            'who' => $me->name,
-            'text' => trim($data['text']),
-        ]);
+        // Spolu: keby sa zvuk neuložil, ostala by v rozhovore prázdna bublina.
+        [$comment, $voice] = DB::transaction(function () use ($parent, $me, $data, $request) {
+            $comment = $parent->comments()->create([
+                'who' => $me->name,
+                'text' => trim($data['text'] ?? ''),
+            ]);
+
+            return [$comment, Voices::attach($comment->voice(), $request)];
+        });
 
         // Na rozdiel od pridania momentu či chvíľky sa odpoveď ohlasuje:
         // bez toho by si ju druhý všimol až pri náhodnom otvorení appky.
         Push::toPartner(
             $me,
             $me->name.' '.Push::verb($me, 'napísal', 'napísala').' · '.Str::limit($about, 40),
-            Str::limit($comment->text, 120),
+            Str::limit($comment->text, 120) ?: '🎙 hlasovka '.$voice?->clock(),
             $target,
         );
 
-        return response()->json($comment, 201);
+        return response()->json($comment->load('voice'), 201);
     }
 }

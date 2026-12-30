@@ -44,12 +44,20 @@ class Moment extends Model
         return $this->morphMany(Reaction::class, 'reactable')->orderBy('id');
     }
 
+    /** Hlasovky pri momente — v poradí, v akom pribudli. */
+    public function voices(): MorphMany
+    {
+        return $this->morphMany(Voice::class, 'voiceable')->orderBy('id');
+    }
+
     protected static function booted(): void
     {
         // so zmazaným momentom odídu aj jeho fotky (súbory + záznamy)
         static::deleting(function (Moment $moment) {
             $moment->photos->each->delete();
-            $moment->comments()->delete();
+            // po jednej, aby s nimi odišli aj súbory hlasoviek
+            $moment->comments->each->delete();
+            $moment->voices->each->delete();
             $moment->reactions()->delete();
         });
     }
