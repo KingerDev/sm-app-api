@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
 class MagazineController extends Controller
 {
     /** Typy strán — appka ich kreslí v `src/magazine/Page.tsx`. */
-    public const KINDS = ['cover', 'editorial', 'spread', 'quote', 'collage', 'numbers', 'back'];
+    public const KINDS = ['cover', 'editorial', 'spread', 'quote', 'collage', 'numbers', 'chapter', 'months', 'back'];
 
     public function index(): JsonResponse
     {
@@ -66,7 +66,8 @@ class MagazineController extends Controller
             'pages.*.kind' => 'required|in:'.implode(',', self::KINDS),
             'pages.*.variant' => 'nullable|integer|min:0|max:100000',
             'pages.*.photo' => 'nullable|integer',
-            'pages.*.photos' => 'nullable|array|max:8',
+            // Strana „months" má okno na každý mesiac a ku každému popisok v `items`.
+            'pages.*.photos' => 'nullable|array|max:12',
             'pages.*.photos.*' => 'integer',
             'pages.*.collage' => 'nullable|integer',
             'pages.*.title' => 'nullable|string|max:120',
@@ -79,7 +80,7 @@ class MagazineController extends Controller
             'pages.*.lines' => 'nullable|array|max:2',
             'pages.*.lines.*.text' => 'required|string|max:400',
             'pages.*.lines.*.who' => 'nullable|string|max:40',
-            'pages.*.items' => 'nullable|array|max:4',
+            'pages.*.items' => 'nullable|array|max:12',
             'pages.*.items.*.value' => 'required|string|max:20',
             'pages.*.items.*.label' => 'nullable|string|max:60',
         ]);

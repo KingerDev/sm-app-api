@@ -1181,6 +1181,20 @@ class ApiTest extends TestCase
         $this->getJson('/api/v1/magazines')->assertOk()->assertJsonCount(0);
     }
 
+    public function test_year_magazine_with_a_window_for_every_month_can_be_saved(): void
+    {
+        $this->actingAs($this->actingUser());
+
+        $months = ['id' => 'okna', 'kind' => 'months', 'photos' => range(1, 12), 'items' => array_fill(0, 12, ['value' => 'jan'])];
+        $chapter = ['id' => 'januar', 'kind' => 'chapter', 'photo' => 1, 'title' => 'január', 'text' => "5. Lyže\n20. Kino", 'line' => 'Snežilo celý deň'];
+
+        $this->postJson('/api/v1/magazines', ['title' => 'Náš rok 2026', 'source_slug' => 'year:2026', 'pages' => [$months, $chapter]])
+            ->assertCreated()
+            ->assertJsonPath('source_slug', 'year:2026')
+            ->assertJsonCount(12, 'pages.0.items')
+            ->assertJsonPath('pages.1.text', "5. Lyže\n20. Kino");
+    }
+
     public function test_magazine_rejects_unknown_page_kinds_and_empty_issues(): void
     {
         $this->actingAs($this->actingUser());
@@ -1192,7 +1206,7 @@ class ApiTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors(['pages.0.kind']);
 
         $this->postJson('/api/v1/magazines', [
-            'title' => 'Veľa', 'pages' => [['id' => 'a', 'kind' => 'spread', 'photos' => range(1, 9)]],
+            'title' => 'Veľa', 'pages' => [['id' => 'a', 'kind' => 'spread', 'photos' => range(1, 13)]],
         ])->assertUnprocessable()->assertJsonValidationErrors(['pages.0.photos']);
     }
 }

@@ -67,10 +67,14 @@ class WrappedController extends Controller
             ? Carbon::createFromFormat('Y-m-d', $range['to'])->endOfDay()
             : $start->copy()->endOfYear();
 
+        // Rok vzťahu zasahuje do dvoch kalendárnych — s jedným letopočtom v nadpise
+        // vyzerali fotky z predošlého decembra ako chyba.
+        $calendar = $start->isSameDay($start->copy()->startOfYear()) && $end->isSameDay($start->copy()->endOfYear());
+
         return $this->render(
             self::bestPhotos($start, $end),
-            "náš rok {$year}",
-            'S+M Wrapped',
+            $calendar ? "náš rok {$start->year}" : 'náš rok',
+            $calendar ? 'S+M Wrapped' : $start->format('j. n. Y').' – '.$end->format('j. n. Y'),
         );
     }
 
